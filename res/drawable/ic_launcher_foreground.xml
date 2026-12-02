@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A shield over two arrows. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="@color/icon_foreground"
+        android:pathData="M54,28l20,8v14c0,12 -8,22 -20,28c-12,-6 -20,-16 -20,-28V36z" />
+    <path
+        android:strokeColor="@color/icon_background"
+        android:strokeWidth="3.5"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round"
+        android:pathData="M48,56V42m0,0l-4,4m4,-4l4,4M60,44v14m0,0l-4,-4m4,4l4,-4" />
+</vector>

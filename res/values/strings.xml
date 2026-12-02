@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Network manager</string>
+
+    <string name="tab_apps">Apps</string>
+    <string name="tab_activity">Activity</string>
+    <string name="tab_defaults">New apps</string>
+
+    <string name="search_apps">Search apps</string>
+    <string name="show_system_apps">Show system apps</string>
+    <string name="section_now">Using the network now</string>
+    <string name="section_all_apps">All apps</string>
+    <string name="no_apps">No apps found.</string>
+    <string name="summary_open">No restrictions</string>
+    <string name="summary_blocked">Blocked: %1$s</string>
+    <string name="summary_limited">Limited</string>
+    <string name="rate_line">Down %1$s/s, up %2$s/s</string>
+    <string name="back">Back</string>
+
+    <string name="block_wifi">Block Wi-Fi</string>
+    <string name="block_mobile">Block mobile data</string>
+    <string name="block_ethernet">Block Ethernet</string>
+    <string name="block_vpn">Block VPN</string>
+    <string name="block_all">Block all networks</string>
+    <string name="block_background">Block in the background</string>
+    <string name="short_wifi">Wi-Fi</string>
+    <string name="short_mobile">Mobile data</string>
+    <string name="short_ethernet">Ethernet</string>
+    <string name="short_vpn">VPN</string>
+    <string name="short_all">All networks</string>
+    <string name="short_background">Background</string>
+    <string name="hint_block_all">The app has no network at all.</string>
+    <string name="hint_block_background">The app is blocked while it is not on screen.</string>
+    <string name="section_restrictions">Restrictions</string>
+
+    <string name="section_bandwidth">Bandwidth limit</string>
+    <string name="limit_download">Download (KB/s)</string>
+    <string name="limit_upload">Upload (KB/s)</string>
+    <string name="limit_hint">Leave empty for no limit.</string>
+    <string name="limit_save">Save limits</string>
+    <string name="limit_saved">Limits saved.</string>
+    <string name="limit_failed">Could not apply the limits. Try again.</string>
+
+    <string name="section_domains">Blocked domains</string>
+    <string name="domain_add_label">Domain, like example.com</string>
+    <string name="domain_add">Block</string>
+    <string name="domain_invalid">Not a valid domain. Use a name like example.com.</string>
+    <string name="domain_none">No blocked domains.</string>
+    <string name="domain_remove">Unblock</string>
+    <string name="domain_all_apps">All apps</string>
+    <string name="domain_save_failed">Could not save the domain rules. Try again.</string>
+
+    <string name="section_connections">Connections</string>
+    <string name="connections_none">No connections yet.</string>
+    <string name="traffic_line">Sent %1$s, received %2$s</string>
+    <string name="unknown_app">Other</string>
+
+    <string name="activity_now">Now</string>
+    <string name="activity_history">History</string>
+    <string name="activity_lookups">Lookups</string>
+    <string name="lookup_failed">Failed</string>
+
+    <string name="block_dialog_title">Block %1$s</string>
+    <string name="block_dialog_app">Block for %1$s</string>
+    <string name="block_dialog_all">Block for all apps</string>
+    <string name="block_dialog_no_domain">No domain is known for this connection.</string>
+    <string name="cancel">Cancel</string>
+
+    <string name="defaults_intro">Apps installed from now on start with these restrictions.</string>
+    <string name="defaults_domains_note">Domain rules are applied by the DNS filter.</string>
+</resources>
