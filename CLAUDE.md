@@ -1,0 +1,20 @@
+# PcNetwork: notes for agents
+
+- No Android build here (`m`, `lunch`, soong, ninja): never, and never on the build machine. Check with
+  `tools/typecheck.sh` (needs `PCNETWORK_JARS=<dir with framework.jar and kotlinx_coroutines.jar>` when `out/`
+  has none). Keep JVMs at -Xmx1.5g or less.
+- The owner asked for no tests in this project (overrides the global TDD rule). Keep the pure logic in `core/`
+  anyway; `src/` reads the device and draws.
+- Names start with an English verb or prefix (`is`, `has`, `on`, `find`, `build`, `apply`), never a Portuguese
+  one. Tables and strategy objects over if/else chains (`TOGGLES`, `TABS`, `VIEWS`).
+- Blocks reuse `NetworkPolicyManager` uid policies (`core/NetBlock.kt` mirrors the `POLICY_REJECT_*` values;
+  `POLICY_REJECT_ETHERNET` is our frameworks/base commit). Do not add a second firewall for them. Bandwidth and
+  the background block are iptables/tc rules built in `core/ShapingPlan.kt` and applied by `netapply/pc-netctl.sh`.
+- The app cannot read `/proc/net/tcp` (SELinux neverallow) or run iptables/tc: anything that needs them goes
+  through `pc-netctl.sh` (`ctl.start pc_netapply` / `pc_netsnap`, files in `/data/misc/pcnet`).
+- Domain blocking is only a rules file for the ad blocker's DNS filter (`/data/misc/pc-dnsfilter/app-rules.json`,
+  contract in the README). Do not touch the resolver, hosts or the ad blocker's component from here.
+- UI text: pt-BR in `res/values-pt`, English in `res/values`; what happened and what to do, no em dash, no design
+  explanations. A new string goes in both files.
+- Not run on a device yet (no build was allowed): see README, "Not verified without a build". Test in the VM first.
+- Commits: small, one topic, English, no AI attribution lines (no Co-Authored-By, no "Generated with").
