@@ -16,6 +16,11 @@ import org.lineageos.pcnetwork.core.DnsLog
  * uid, the name and the addresses to each registered listener (ConnectivityService is another one).
  */
 class DnsListener(private val log: DnsLog) : INetdEventListener.Stub() {
+    // INetdEventListener is a stable AIDL interface: its stub asks the version and hash it was built with.
+    override fun getInterfaceVersion(): Int = INetdEventListener.VERSION
+
+    override fun getInterfaceHash(): String = INetdEventListener.HASH
+
     override fun onDnsEvent(
         netId: Int,
         eventType: Int,
