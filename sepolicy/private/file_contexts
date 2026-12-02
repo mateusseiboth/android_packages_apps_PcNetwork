@@ -1,0 +1,2 @@
+/(system_ext|system/system_ext)/bin/pc-netctl\.sh    u:object_r:pc_netctl_exec:s0
+/data/misc/pcnet(/.*)?                               u:object_r:pc_netctl_data_file:s0

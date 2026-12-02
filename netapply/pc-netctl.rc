@@ -1,0 +1,16 @@
+# PcNetwork: the root side of the network manager (pc-netctl.sh). The app writes the rules in /data/misc/pcnet
+# and starts these with ctl.start; they run once and stop.
+on post-fs-data
+    mkdir /data/misc/pcnet 0770 system system
+
+service pc_netapply /system_ext/bin/pc-netctl.sh apply
+    user root
+    group root system
+    disabled
+    oneshot
+
+service pc_netsnap /system_ext/bin/pc-netctl.sh snap
+    user root
+    group root system
+    disabled
+    oneshot

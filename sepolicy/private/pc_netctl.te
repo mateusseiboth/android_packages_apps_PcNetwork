@@ -1,0 +1,15 @@
+# pc-netctl.sh (netapply/): runs iptables-restore, iptables, tc and modprobe, and reads /proc/net/tcp and
+# nf_conntrack for the network manager (PcNetwork). The domain is permissive (the whole device is
+# permissive for now), so it needs no allow rules yet.
+type pc_netctl, domain, coredomain;
+type pc_netctl_exec, system_file_type, exec_type, file_type;
+# The rules and the snapshot the app and the script pass to each other.
+type pc_netctl_data_file, file_type, data_file_type, core_data_file_type;
+init_daemon_domain(pc_netctl)
+permissive pc_netctl;
+
+# TODO enforcing. What the script needs: execute sh, toolbox and system_file binaries (iptables, ip6tables,
+# tc, modprobe, log), a netlink_route_socket and netlink_netfilter_socket with net_admin for iptables and tc,
+# net_admin and net_raw, reading the module files in vendor_file for modprobe and finit_module, writing
+# /proc/sys/net/netfilter/nf_conntrack_acct (proc_net_vpn or proc_net), reading proc_net_tcp_udp and
+# the conntrack table, reading and writing pc_netctl_data_file, and the xtables lock.
