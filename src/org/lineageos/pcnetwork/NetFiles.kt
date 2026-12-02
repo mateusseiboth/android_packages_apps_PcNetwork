@@ -1,0 +1,19 @@
+package org.lineageos.pcnetwork
+
+import java.io.File
+
+/** The files the app shares with pc-netctl.sh (root) and with the DNS filter. */
+object NetFiles {
+    val DIR = File("/data/misc/pcnet")
+
+    /** Read by the DNS filter, which applies the per-app domain rules. */
+    val DNS_RULES = File("/data/misc/pc-dnsfilter/app-rules.json")
+
+    /** Temp file and rename, so a reader never sees half a file. Returns false when the folder refuses it. */
+    fun writeAtomic(target: File, text: String): Boolean =
+        runCatching {
+            val temp = File(target.parentFile, target.name + ".tmp")
+            temp.writeText(text)
+            temp.renameTo(target)
+        }.getOrDefault(false)
+}

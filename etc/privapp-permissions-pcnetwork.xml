@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Privileged permissions of PcNetwork (system_ext priv-app). MANAGE_NETWORK_POLICY sets the per-app block
+     rules, NETWORK_STACK registers for the resolver's lookups, and PACKAGE_USAGE_STATS and
+     SET_ACTIVITY_WATCHER tell which apps are in the background. READ_NETWORK_USAGE_HISTORY reads the bytes
+     of each app. All are signature or privileged level, so a privileged app gets them only when listed here. -->
+<permissions>
+    <privapp-permissions package="org.lineageos.pcnetwork">
+        <permission name="android.permission.MANAGE_NETWORK_POLICY" />
+        <permission name="android.permission.NETWORK_STACK" />
+        <permission name="android.permission.READ_NETWORK_USAGE_HISTORY" />
+        <permission name="android.permission.PACKAGE_USAGE_STATS" />
+        <permission name="android.permission.SET_ACTIVITY_WATCHER" />
+    </privapp-permissions>
+</permissions>

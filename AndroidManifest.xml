@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The system uid: the per-app restrictions (NetworkPolicyManager), the resolver's lookup events and the
+     files shared with the root script all need it. Persistent: the engine runs from boot. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.lineageos.pcnetwork"
+    android:sharedUserId="android.uid.system">
+
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <!-- Privileged permissions, listed in etc/privapp-permissions-pcnetwork.xml. -->
+    <uses-permission android:name="android.permission.MANAGE_NETWORK_POLICY" />
+    <uses-permission android:name="android.permission.NETWORK_STACK" />
+    <uses-permission android:name="android.permission.READ_NETWORK_USAGE_HISTORY" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+    <uses-permission android:name="android.permission.SET_ACTIVITY_WATCHER" />
+
+    <application
+        android:name=".PcNetworkApp"
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:persistent="true"
+        android:directBootAware="true"
+        android:defaultToDeviceProtectedStorage="true"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.PcNetwork">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="density|fontScale|keyboard|keyboardHidden|layoutDirection|locale|navigation|orientation|screenLayout|screenSize|smallestScreenSize|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Settings > Network & internet > Network manager. -->
+            <intent-filter>
+                <action android:name="org.lineageos.pcnetwork.action.NETWORK_MANAGER" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+
+            <!-- Settings > App info > Network manager: opens the page of the app in EXTRA_PACKAGE_NAME. -->
+            <intent-filter>
+                <action android:name="org.lineageos.pcnetwork.action.APP_RULES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
