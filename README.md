@@ -5,8 +5,8 @@ behavior are the only reference; no code or assets come from other projects.
 
 Per app it can block Wi-Fi, mobile data, Ethernet, VPN, every network, or the background only, and limit download
 and upload speed. A connection monitor shows which apps connect to which domains and addresses, how much they
-sent and received, and the recent history; from a connection (or a lookup) a domain is blocked for that app or
-for every app. New apps can start with defaults (for example blocked on mobile data).
+sent and received, and the recent history; from a connection (or a lookup) a domain is blocked for
+every app. New apps can start with defaults (for example blocked on mobile data).
 
 Reach it from **Settings > Network & internet > Network manager**, from the **Network manager** row on each app's
 info page, or from its own launcher entry.
@@ -16,8 +16,8 @@ info page, or from its own launcher entry.
 - **Apps**: search, an optional switch for system apps, the apps using the network right now (with their live
   download and upload) on top, then all apps with a one-line summary of their restrictions.
 - **An app**: the six switches (Wi-Fi, mobile data, Ethernet, VPN, all networks, background), the bandwidth limit
-  (download and upload in KB/s, empty is no limit), the blocked domains with a field to add one, and the app's
-  connections (tap one to block its domain).
+  (download and upload in KB/s, empty is no limit) and the app's connections (tap one to block its domain for
+  all apps).
 - **Activity**: *Now* (open connections), *History* (finished ones) and *Lookups* (the names apps resolved).
   Each row says the app, the domain (or address and port), and the bytes sent and received.
 - **New apps**: the restrictions apps installed from now on start with, and the domains blocked for every app.
@@ -98,7 +98,9 @@ file. It writes `/data/misc/pc-dnsfilter/app-rules.json` (temp file and rename):
 {"version":1,"rules":[{"uid":10123,"domain":"example.com","action":"block"}]}
 ```
 
-`uid` -1 means every app; subdomains are included. The rules are also kept in the app's own files
+`uid` is always -1 (every app); subdomains are included. There is no per-app domain block: the ad blocker
+builds a hosts file, which cannot tell which app asked, and ignores any other uid, so the manager does not offer
+it. The rules are also kept in the app's own files
 (`domains.tsv`), so they survive when the filter is not there. If the file cannot be written the screen says so.
 **What applies the rules is the DNS filter**: until it reads this file and filters per uid, a blocked domain has no
 effect.

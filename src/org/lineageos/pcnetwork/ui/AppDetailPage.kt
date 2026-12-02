@@ -36,7 +36,7 @@ import org.lineageos.pcnetwork.core.AppRule
 
 private const val MAX_FLOW_ROWS = 30
 
-/** One app: the restrictions, the bandwidth limit, the blocked domains and its connections. */
+/** One app: the restrictions, the bandwidth limit and its connections. */
 @Composable
 fun AppDetailPage(engine: NetworkEngine, packageName: String, onBack: () -> Unit) {
     val entry = remember(packageName) { engine.catalog.findEntry(packageName) }
@@ -63,7 +63,6 @@ fun AppDetailPage(engine: NetworkEngine, packageName: String, onBack: () -> Unit
         SectionTitle(stringResource(R.string.section_restrictions))
         ToggleList(rule) { engine.saveRule(packageName, it) }
         BandwidthSection(engine, packageName, rule)
-        DomainRulesSection(engine, packageName)
         SectionTitle(stringResource(R.string.section_connections))
         val flows = (active + history).filter { it.uid == uid }.take(MAX_FLOW_ROWS)
         if (flows.isEmpty()) Text(stringResource(R.string.connections_none), color = MaterialTheme.colorScheme.onSurfaceVariant)

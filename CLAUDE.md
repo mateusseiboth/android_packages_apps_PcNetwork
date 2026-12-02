@@ -13,7 +13,7 @@
 - The app cannot read `/proc/net/tcp` (SELinux neverallow) or run iptables/tc: anything that needs them goes
   through `pc-netctl.sh` (`ctl.start pc_netapply` / `pc_netsnap`, files in `/data/misc/pcnet`).
 - Domain blocking is only a rules file for the ad blocker's DNS filter (`/data/misc/pc-dnsfilter/app-rules.json`,
-  contract in the README). Do not touch the resolver, hosts or the ad blocker's component from here.
+  contract in the README). Only rules for every app (`uid` -1) exist: the filter is a hosts file and ignores per-app ones. Do not touch the resolver, hosts or the ad blocker's component from here.
 - UI text: pt-BR in `res/values-pt`, English in `res/values`; what happened and what to do, no em dash, no design
   explanations. A new string goes in both files.
 - Not run on a device yet (no build was allowed): see README, "Not verified without a build". Test in the VM first.

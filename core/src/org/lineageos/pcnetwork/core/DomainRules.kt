@@ -57,23 +57,23 @@ object DomainRuleCodec {
             text.lines().mapNotNull { line ->
                 val fields = line.split("\t")
                 val domain = fields.getOrNull(1)?.takeIf(DomainNames::isValid)
-                domain?.let { DomainRule(fields[0], it) }
+                // Rules of one app are dropped: the ad blocker's hosts file only applies rules for every app.
+                domain?.takeIf { fields[0] == DomainRule.ALL_APPS }?.let { DomainRule(fields[0], it) }
             },
         )
 }
 
 /**
  * The file the DNS filter reads (/data/misc/pc-dnsfilter/app-rules.json):
- * {"version":1,"rules":[{"uid":10123,"domain":"example.com","action":"block"}]}, uid -1 for every app.
- * A rule of a package that is no longer installed has no uid and is left out.
+ * {"version":1,"rules":[{"uid":-1,"domain":"example.com","action":"block"}]}. Only uid -1 (every app) is
+ * written: the ad blocker builds a hosts file, which cannot tell which app asked, and ignores any other uid.
  */
 object DomainRulesJson {
     const val ALL_UIDS = -1
 
-    fun build(rules: List<DomainRule>, findUid: (String) -> Int?): String {
-        val items = rules.mapNotNull { rule ->
-            val uid = if (rule.isForAllApps) ALL_UIDS else findUid(rule.packageName)
-            uid?.let { """{"uid":$it,"domain":"${rule.domain}","action":"block"}""" }
+    fun build(rules: List<DomainRule>): String {
+        val items = rules.filter { it.isForAllApps }.map {
+            """{"uid":$ALL_UIDS,"domain":"${it.domain}","action":"block"}"""
         }
         return """{"version":1,"rules":[${items.joinToString(",")}]}"""
     }

@@ -61,7 +61,6 @@
     <string name="lookup_failed">Failed</string>
 
     <string name="block_dialog_title">Block %1$s</string>
-    <string name="block_dialog_app">Block for %1$s</string>
     <string name="block_dialog_all">Block for all apps</string>
     <string name="block_dialog_no_domain">No domain is known for this connection.</string>
     <string name="cancel">Cancel</string>

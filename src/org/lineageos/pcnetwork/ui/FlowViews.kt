@@ -34,7 +34,7 @@ fun FlowRow(engine: NetworkEngine, flow: Flow, appLabel: String?, onClick: () ->
     }
 }
 
-/** Block the domain of [target] for its app or for every app. */
+/** Block the domain of [target] for every app (the DNS filter only applies rules for all apps). */
 @Composable
 fun BlockDialog(engine: NetworkEngine, target: BlockTarget, onDismiss: () -> Unit) {
     val host = target.host
@@ -44,11 +44,6 @@ fun BlockDialog(engine: NetworkEngine, target: BlockTarget, onDismiss: () -> Uni
         text = { if (host == null) Text(stringResource(R.string.block_dialog_no_domain)) },
         confirmButton = {
             Column {
-                if (host != null && target.packageName != null) {
-                    TextButton(onClick = { engine.blockDomain(DomainRule(target.packageName, host)); onDismiss() }) {
-                        Text(stringResource(R.string.block_dialog_app, target.appLabel))
-                    }
-                }
                 if (host != null) {
                     TextButton(onClick = { engine.blockDomain(DomainRule(DomainRule.ALL_APPS, host)); onDismiss() }) {
                         Text(stringResource(R.string.block_dialog_all))

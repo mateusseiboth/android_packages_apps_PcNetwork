@@ -196,7 +196,7 @@ class NetworkEngine(private val context: Context) {
     private fun exportDomainRules(): Boolean {
         val rules = store.domains.value.rules
         if (rules.isEmpty() && !NetFiles.DNS_RULES.exists()) return true
-        return NetFiles.writeAtomic(NetFiles.DNS_RULES, DomainRulesJson.build(rules, catalog::findUid))
+        return NetFiles.writeAtomic(NetFiles.DNS_RULES, DomainRulesJson.build(rules))
     }
 
     private suspend fun runMonitorLoop() {
