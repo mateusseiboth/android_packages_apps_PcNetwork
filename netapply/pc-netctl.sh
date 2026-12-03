@@ -9,6 +9,12 @@ MODULES=/vendor/lib/modules
 
 log() { /system/bin/log -t pc-netctl "$@"; }
 
+# Puts FILE.tmp in place as FILE, readable by the app (system). init starts this script with umask 077, so a
+# file it writes is root-only, and the app crashed reading the snapshot (issue #78).
+publish() {
+    chown root:system "$1.tmp" && chmod 0640 "$1.tmp" && mv "$1.tmp" "$1"
+}
+
 load_modules() {
     for module in "$@"; do
         /system/bin/modprobe -q -d $MODULES "$module" 2>/dev/null
@@ -66,7 +72,7 @@ apply() {
     result=ok
     apply_tables || result=tables
     apply_queues || result="$result queues"
-    echo "$version $result" > $D/status.tmp && mv $D/status.tmp $D/status
+    echo "$version $result" > $D/status.tmp && publish $D/status
     log "version $version: $result"
 }
 
@@ -84,7 +90,7 @@ snap() {
         dump_proc udp /proc/net/udp 4000
         dump_proc udp6 /proc/net/udp6 4000
         dump_proc conntrack /proc/net/nf_conntrack 6000
-    } > $D/snapshot.tmp && mv $D/snapshot.tmp $D/snapshot
+    } > $D/snapshot.tmp && publish $D/snapshot
 }
 
 case "$1" in
