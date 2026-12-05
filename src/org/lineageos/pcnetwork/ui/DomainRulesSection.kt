@@ -3,7 +3,10 @@ package org.lineageos.pcnetwork.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -34,33 +37,38 @@ fun DomainRulesSection(engine: NetworkEngine, packageName: String) {
     var isInvalid by rememberSaveable { mutableStateOf(false) }
     val rules = book.rulesFor(packageName)
 
-    SectionTitle(stringResource(R.string.section_domains))
-    if (rules.isEmpty()) Text(stringResource(R.string.domain_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
-    rules.forEach { rule ->
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(rule.domain, Modifier.weight(1f))
-            TextButton(onClick = { engine.unblockDomain(rule) }) { Text(stringResource(R.string.domain_remove)) }
+    SectionCard(stringResource(R.string.section_domains)) {
+        if (rules.isEmpty()) EmptyNote(Icons.Filled.Block, stringResource(R.string.domain_none), padding = 16.dp)
+        rules.forEach { rule ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(rule.domain, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                TextButton(onClick = { engine.unblockDomain(rule) }) { Text(stringResource(R.string.domain_remove)) }
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it; isInvalid = false },
+                label = { Text(stringResource(R.string.domain_add_label)) },
+                isError = isInvalid,
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+            )
+            FilledTonalButton(onClick = {
+                val domain = DomainNames.normalize(text)
+                isInvalid = !DomainNames.isValid(domain)
+                if (isInvalid) return@FilledTonalButton
+                engine.blockDomain(DomainRule(packageName, domain))
+                text = ""
+            }) { Text(stringResource(R.string.domain_add)) }
         }
     }
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it; isInvalid = false },
-            label = { Text(stringResource(R.string.domain_add_label)) },
-            isError = isInvalid,
-            singleLine = true,
-            modifier = Modifier.weight(1f),
-        )
-        Button(onClick = {
-            val domain = DomainNames.normalize(text)
-            isInvalid = !DomainNames.isValid(domain)
-            if (isInvalid) return@Button
-            engine.blockDomain(DomainRule(packageName, domain))
-            text = ""
-        }) { Text(stringResource(R.string.domain_add)) }
-    }
-    if (isInvalid) Text(stringResource(R.string.domain_invalid), color = MaterialTheme.colorScheme.error)
+    if (isInvalid) Text(stringResource(R.string.domain_invalid), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 8.dp, top = 4.dp))
     if (!status.isDomainFileOk) {
-        Text(stringResource(R.string.domain_save_failed), color = MaterialTheme.colorScheme.error)
+        Text(stringResource(R.string.domain_save_failed), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 8.dp, top = 4.dp))
     }
 }

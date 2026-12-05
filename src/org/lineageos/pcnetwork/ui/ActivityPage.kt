@@ -2,6 +2,8 @@ package org.lineageos.pcnetwork.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.SyncAlt
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -47,19 +49,21 @@ fun ActivityPage(engine: NetworkEngine) {
     fun targetOf(uid: Int, host: String?) =
         BlockTarget(host, engine.catalog.findEntryForUid(uid)?.packageName, labelOf(uid))
 
-    LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
-        item {
-            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                VIEWS.forEachIndexed { index, spec ->
-                    FilterChip(selected = view == index, onClick = { view = index }, label = { Text(stringResource(spec.titleRes)) })
-                }
+    PageFrame {
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp, start = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            VIEWS.forEachIndexed { index, spec ->
+                FilterChip(selected = view == index, onClick = { view = index }, label = { Text(stringResource(spec.titleRes)) })
             }
         }
-        when (view) {
-            0 -> flowItems(engine, active, ::labelOf) { target = targetOf(it.uid, it.host) }
-            1 -> flowItems(engine, history, ::labelOf) { target = targetOf(it.uid, it.host) }
-            else -> items(lookups, key = { "${it.uid}-${it.timeMs}-${it.host}" }) { query ->
-                LookupRow(query, labelOf(query.uid)) { target = targetOf(query.uid, query.host) }
+        Panel(Modifier.weight(1f).padding(bottom = 16.dp)) {
+            LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
+                when (view) {
+                    0 -> flowItems(engine, active, ::labelOf) { target = targetOf(it.uid, it.host) }
+                    1 -> flowItems(engine, history, ::labelOf) { target = targetOf(it.uid, it.host) }
+                    else -> items(lookups, key = { "${it.uid}-${it.timeMs}-${it.host}" }) { query ->
+                        LookupRow(query, labelOf(query.uid)) { target = targetOf(query.uid, query.host) }
+                    }
+                }
             }
         }
     }
@@ -72,7 +76,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.flowItems(
     labelOf: (Int) -> String,
     onClick: (Flow) -> Unit,
 ) {
-    if (flows.isEmpty()) item { Text(stringResource(R.string.connections_none), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    if (flows.isEmpty()) item { EmptyNote(Icons.Filled.SyncAlt, stringResource(R.string.connections_none)) }
     items(flows, key = { "${it.key}-${it.uid}-${it.firstSeenMs}" }) { flow ->
         FlowRow(engine, flow, labelOf(flow.uid)) { onClick(flow) }
     }

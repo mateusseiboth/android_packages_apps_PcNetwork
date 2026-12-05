@@ -1,7 +1,11 @@
 package org.lineageos.pcnetwork.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawing
@@ -17,7 +21,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import org.lineageos.pcnetwork.NetworkEngine
 import org.lineageos.pcnetwork.R
@@ -44,9 +50,18 @@ fun NetworkApp(engine: NetworkEngine, startPackage: String?) {
                 AppDetailPage(engine, current, onBack = { openPackage = null })
                 return@Column
             }
-            PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                TABS.forEachIndexed { index, spec ->
-                    Tab(selected = tab == index, onClick = { tab = index }, text = { Text(stringResource(spec.titleRes)) })
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                Column(Modifier.widthIn(max = 880.dp).fillMaxWidth()) {
+                    Text(
+                        stringResource(R.string.app_name),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 8.dp),
+                    )
+                    PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                        TABS.forEachIndexed { index, spec ->
+                            Tab(selected = tab == index, onClick = { tab = index }, text = { Text(stringResource(spec.titleRes)) })
+                        }
+                    }
                 }
             }
             TABS[tab].content(engine) { openPackage = it }

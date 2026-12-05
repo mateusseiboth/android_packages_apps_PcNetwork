@@ -4,15 +4,15 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.filled.SyncAlt
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -49,8 +49,12 @@ fun AppDetailPage(engine: NetworkEngine, packageName: String, onBack: () -> Unit
     var target by remember { mutableStateOf<BlockTarget?>(null) }
     val uid = entry?.uid
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    ScrollPage {
+        Row(
+            Modifier.padding(top = 8.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
             IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
             }
@@ -60,13 +64,17 @@ fun AppDetailPage(engine: NetworkEngine, packageName: String, onBack: () -> Unit
                 Text(packageName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        SectionTitle(stringResource(R.string.section_restrictions))
-        ToggleList(rule) { engine.saveRule(packageName, it) }
+        SectionCard(stringResource(R.string.section_restrictions)) {
+            ToggleList(rule) { engine.saveRule(packageName, it) }
+        }
         BandwidthSection(engine, packageName, rule)
         SectionTitle(stringResource(R.string.section_connections))
         val flows = (active + history).filter { it.uid == uid }.take(MAX_FLOW_ROWS)
-        if (flows.isEmpty()) Text(stringResource(R.string.connections_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        flows.forEach { flow -> FlowRow(engine, flow, null) { target = BlockTarget(flow.host, packageName, label) } }
+        Panel {
+            if (flows.isEmpty()) EmptyNote(Icons.Filled.SyncAlt, stringResource(R.string.connections_none))
+            flows.forEach { flow -> FlowRow(engine, flow, null) { target = BlockTarget(flow.host, packageName, label) } }
+        }
+        Spacer(Modifier.height(16.dp))
     }
     target?.let { BlockDialog(engine, it) { target = null } }
 }
@@ -79,20 +87,28 @@ private fun BandwidthSection(engine: NetworkEngine, packageName: String, rule: A
     var up by remember(rule.upKBps) { mutableStateOf(rule.upKBps.takeIf { it > 0 }?.toString().orEmpty()) }
     val savedText = stringResource(R.string.limit_saved)
 
-    SectionTitle(stringResource(R.string.section_bandwidth))
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        LimitField(stringResource(R.string.limit_download), down, Modifier.weight(1f)) { down = it }
-        LimitField(stringResource(R.string.limit_upload), up, Modifier.weight(1f)) { up = it }
+    SectionCard(stringResource(R.string.section_bandwidth)) {
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            LimitField(stringResource(R.string.limit_download), down, Modifier.weight(1f)) { down = it }
+            LimitField(stringResource(R.string.limit_upload), up, Modifier.weight(1f)) { up = it }
+        }
+        Text(
+            stringResource(R.string.limit_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp),
+        )
+        FilledTonalButton(
+            onClick = {
+                engine.saveRule(packageName, rule.copy(downKBps = down.toIntOrNull() ?: 0, upKBps = up.toIntOrNull() ?: 0))
+                Toast.makeText(context, savedText, Toast.LENGTH_SHORT).show()
+            },
+            modifier = Modifier.padding(top = 8.dp, bottom = 8.dp),
+        ) { Text(stringResource(R.string.limit_save)) }
+        if (!status.isShapingOk) {
+            Text(stringResource(R.string.limit_failed), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 8.dp))
+        }
     }
-    Text(stringResource(R.string.limit_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Button(
-        onClick = {
-            engine.saveRule(packageName, rule.copy(downKBps = down.toIntOrNull() ?: 0, upKBps = up.toIntOrNull() ?: 0))
-            Toast.makeText(context, savedText, Toast.LENGTH_SHORT).show()
-        },
-        modifier = Modifier.padding(top = 8.dp),
-    ) { Text(stringResource(R.string.limit_save)) }
-    if (!status.isShapingOk) Text(stringResource(R.string.limit_failed), color = MaterialTheme.colorScheme.error)
 }
 
 @Composable

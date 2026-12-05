@@ -27,7 +27,7 @@ fun FlowRow(engine: NetworkEngine, flow: Flow, appLabel: String?, onClick: () ->
     val where = flow.host ?: "${flow.remoteIp}:${flow.remotePort}"
     val traffic = stringResource(R.string.traffic_line, formatBytes(context, flow.sent), formatBytes(context, flow.received))
     val detail = listOfNotNull(appLabel, "${flow.protocol.uppercase()} ${flow.remotePort}").joinToString(" · ")
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp)) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp)) {
         Text(where, style = MaterialTheme.typography.bodyLarge)
         Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(traffic, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -57,7 +57,7 @@ fun BlockDialog(engine: NetworkEngine, target: BlockTarget, onDismiss: () -> Uni
 
 @Composable
 fun FlowTextRow(title: String, detail: String, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp)) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp)) {
         Text(title, style = MaterialTheme.typography.bodyLarge)
         Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

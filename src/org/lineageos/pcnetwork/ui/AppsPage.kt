@@ -2,6 +2,13 @@ package org.lineageos.pcnetwork.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -46,24 +53,30 @@ fun AppsPage(engine: NetworkEngine, onOpen: (String) -> Unit) {
     val (busy, idle) = visible.partition { rates[it.uid]?.isBusy == true }
     val busyByTraffic = busy.sortedByDescending { rates[it.uid]!!.let { rate -> rate.sentPerSecond + rate.receivedPerSecond } }
 
-    LazyColumn(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
-        item {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                label = { Text(stringResource(R.string.search_apps)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
+    PageFrame {
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text(stringResource(R.string.search_apps)) },
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+            singleLine = true,
+            shape = RoundedCornerShape(28.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+        )
+        Box(Modifier.padding(horizontal = 8.dp)) {
             SwitchRow(stringResource(R.string.show_system_apps), null, isShowingSystem) { isShowingSystem = it }
         }
-        if (busyByTraffic.isNotEmpty()) {
-            item { SectionTitle(stringResource(R.string.section_now)) }
-            items(busyByTraffic, key = { "now-${it.uid}" }) { AppRow(engine, it, findRule, rates[it.uid], onOpen) }
+        Panel(Modifier.weight(1f).padding(bottom = 16.dp)) {
+            LazyColumn(contentPadding = PaddingValues(bottom = 8.dp)) {
+                if (busyByTraffic.isNotEmpty()) {
+                    item { SectionTitle(stringResource(R.string.section_now), start = 16.dp) }
+                    items(busyByTraffic, key = { "now-${it.uid}" }) { AppRow(engine, it, findRule, rates[it.uid], onOpen) }
+                }
+                item { SectionTitle(stringResource(R.string.section_all_apps), start = 16.dp) }
+                if (idle.isEmpty()) item { EmptyNote(Icons.Filled.SearchOff, stringResource(R.string.no_apps)) }
+                items(idle, key = { it.uid }) { AppRow(engine, it, findRule, null, onOpen) }
+            }
         }
-        item { SectionTitle(stringResource(R.string.section_all_apps)) }
-        if (idle.isEmpty()) item { Text(stringResource(R.string.no_apps), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        items(idle, key = { it.uid }) { AppRow(engine, it, findRule, null, onOpen) }
     }
 }
 
@@ -77,9 +90,9 @@ private fun AppRow(
 ) {
     val context = LocalContext.current
     Row(
-        Modifier.fillMaxWidth().clickable { onOpen(app.packageName) }.padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().clickable { onOpen(app.packageName) }.padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         AppIcon(engine.catalog, app.packageName)
         Column(Modifier.weight(1f)) {
@@ -93,5 +106,6 @@ private fun AppRow(
                 )
             }
         }
+        Icon(Icons.Filled.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.outline)
     }
 }
