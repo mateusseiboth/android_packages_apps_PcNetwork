@@ -67,4 +67,22 @@
 
     <string name="defaults_intro">Apps installed from now on start with these restrictions.</string>
     <string name="defaults_domains_note">Domain rules are applied by the DNS filter.</string>
+    <string name="apps_subtitle">Choose what each app can reach.</string>
+    <string name="activity_subtitle">Connections and lookups of your apps.</string>
+    <string name="search_clear">Clear search</string>
+    <string name="no_apps_body">Try another name or show the system apps.</string>
+    <string name="stat_active">Active now</string>
+    <string name="stat_restricted">Restricted</string>
+    <string name="stat_download">Download</string>
+    <string name="stat_upload">Upload</string>
+    <string name="stat_of_total">of %1$d apps</string>
+    <string name="stat_connections">Open connections</string>
+    <string name="stat_apps_connected">Apps connected</string>
+    <string name="stat_failed_lookups">Failed lookups</string>
+    <string name="rate_per_second">%1$s/s</string>
+    <string name="column_destination">Destination</string>
+    <string name="column_sent">Sent</string>
+    <string name="column_received">Received</string>
+    <string name="connections_none_body">They show up here while apps use the network.</string>
+    <string name="lookups_none">No lookups yet.</string>
 </resources>

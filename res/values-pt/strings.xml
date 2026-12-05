@@ -58,4 +58,22 @@
     <string name="cancel">Cancelar</string>
     <string name="defaults_intro">Apps instalados daqui para frente começam com estas restrições.</string>
     <string name="defaults_domains_note">As regras de domínio são aplicadas pelo filtro de DNS.</string>
+    <string name="apps_subtitle">Escolha o que cada app pode acessar.</string>
+    <string name="activity_subtitle">Conexões e consultas dos seus apps.</string>
+    <string name="search_clear">Limpar busca</string>
+    <string name="no_apps_body">Tente outro nome ou mostre os apps do sistema.</string>
+    <string name="stat_active">Ativos agora</string>
+    <string name="stat_restricted">Com restrições</string>
+    <string name="stat_download">Download</string>
+    <string name="stat_upload">Upload</string>
+    <string name="stat_of_total">de %1$d apps</string>
+    <string name="stat_connections">Conexões abertas</string>
+    <string name="stat_apps_connected">Apps conectados</string>
+    <string name="stat_failed_lookups">Consultas com falha</string>
+    <string name="rate_per_second">%1$s/s</string>
+    <string name="column_destination">Destino</string>
+    <string name="column_sent">Enviado</string>
+    <string name="column_received">Recebido</string>
+    <string name="connections_none_body">Elas aparecem aqui enquanto os apps usam a rede.</string>
+    <string name="lookups_none">Nenhuma consulta ainda.</string>
 </resources>

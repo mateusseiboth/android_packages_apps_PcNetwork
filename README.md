@@ -13,15 +13,25 @@ info page, or from its own launcher entry.
 
 ## Screens
 
-- **Apps**: search, an optional switch for system apps, the apps using the network right now (with their live
-  download and upload) on top, then all apps with a one-line summary of their restrictions.
-- **An app**: the six switches (Wi-Fi, mobile data, Ethernet, VPN, all networks, background), the bandwidth limit
-  (download and upload in KB/s, empty is no limit) and the app's connections (tap one to block its domain for
-  all apps).
-- **Activity**: *Now* (open connections), *History* (finished ones) and *Lookups* (the names apps resolved).
-  Each row says the app, the domain (or address and port), and the bytes sent and received.
-- **New apps**: the restrictions apps installed from now on start with, and the domains blocked for every app.
-  Apps already installed when the manager first ran keep what they have.
+A sidebar on the left (a rail of icons when the window is narrow) switches between the pages; every page has a
+big header with its icon, a row of summary cards with large numbers, and its content on rounded cards. The
+colors follow the system's wallpaper palette, light or dark.
+
+- **Apps**: summary cards (apps active now, apps with restrictions, total download and upload per second with a
+  small trend line), then one list: a search field, the apps using the network right now (with their live
+  download and upload) on top, then all apps. Each row has the app's icon, its name and package, and a colored
+  label with its restrictions; the section titles stay on top while the list scrolls. A chip in the header shows
+  or hides the system apps.
+- **An app**: its icon, name and restriction label in the header, its current download, upload and open
+  connections, then the six switches (Wi-Fi, mobile data, Ethernet, VPN, all networks, background), the
+  bandwidth limit (download and upload in KB/s, empty is no limit) and the app's connections (click one to
+  block its domain for all apps), in two columns on a wide window.
+- **Activity**: summary cards (open connections, apps connected, lookups, failed lookups) and a segmented switch
+  for *Now* (open connections), *History* (finished ones) and *Lookups* (the names apps resolved). Connection
+  rows show the app's icon, the domain (or address and port), the app and protocol, and the bytes sent and
+  received in right-aligned columns under a header that stays on top.
+- **New apps**: the restrictions apps installed from now on start with, and the domains blocked for every app,
+  side by side. Apps already installed when the manager first ran keep what they have.
 
 ## What it reuses, and what it adds
 

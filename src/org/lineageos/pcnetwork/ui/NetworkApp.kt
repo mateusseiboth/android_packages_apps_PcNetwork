@@ -1,70 +1,80 @@
 package org.lineageos.pcnetwork.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.Timeline
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Timeline
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import org.lineageos.pcnetwork.NetworkEngine
 import org.lineageos.pcnetwork.R
 
-private class TabSpec(val titleRes: Int, val content: @Composable (NetworkEngine, (String) -> Unit) -> Unit)
-
-private val TABS = listOf(
-    TabSpec(R.string.tab_apps) { engine, onOpen -> AppsPage(engine, onOpen) },
-    TabSpec(R.string.tab_activity) { engine, _ -> ActivityPage(engine) },
-    TabSpec(R.string.tab_defaults) { engine, _ -> DefaultsPage(engine) },
+private class PageSpec(
+    val titleRes: Int,
+    val icon: ImageVector,
+    val selectedIcon: ImageVector,
+    val content: @Composable (NetworkEngine, (String) -> Unit) -> Unit,
 )
 
-/** The three tabs, and one app's page over them when an app is opened. */
+private val PAGES = listOf(
+    PageSpec(R.string.tab_apps, Icons.Outlined.Apps, Icons.Filled.Apps) { engine, onOpen -> AppsPage(engine, onOpen) },
+    PageSpec(R.string.tab_activity, Icons.Outlined.Timeline, Icons.Filled.Timeline) { engine, _ -> ActivityPage(engine) },
+    PageSpec(R.string.tab_defaults, Icons.Outlined.Tune, Icons.Filled.Tune) { engine, _ -> DefaultsPage(engine) },
+)
+
+/** What fills the page area: one of the pages, or an app opened from the list over it. */
+private data class Screen(val page: Int, val packageName: String?)
+
+/** The sidebar with the three pages, and one app's page over them when an app is opened. */
 @Composable
 fun NetworkApp(engine: NetworkEngine, startPackage: String?) {
     var openPackage by rememberSaveable { mutableStateOf(startPackage) }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var page by rememberSaveable { mutableIntStateOf(0) }
     BackHandler(enabled = openPackage != null) { openPackage = null }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-            val current = openPackage
-            if (current != null) {
-                AppDetailPage(engine, current, onBack = { openPackage = null })
-                return@Column
-            }
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                Column(Modifier.widthIn(max = 880.dp).fillMaxWidth()) {
-                    Text(
-                        stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.padding(start = 24.dp, top = 16.dp, bottom = 8.dp),
-                    )
-                    PrimaryTabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                        TABS.forEachIndexed { index, spec ->
-                            Tab(selected = tab == index, onClick = { tab = index }, text = { Text(stringResource(spec.titleRes)) })
-                        }
+    AppWindow(
+        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
+        sidebar = { isCompact ->
+            Sidebar(stringResource(R.string.app_name), Icons.Filled.Hub, isCompact) {
+                PAGES.forEachIndexed { index, spec ->
+                    NavItem(stringResource(spec.titleRes), spec.icon, spec.selectedIcon, isSelected = page == index, isCompact = isCompact) {
+                        page = index
+                        openPackage = null
                     }
                 }
             }
-            TABS[tab].content(engine) { openPackage = it }
+        },
+    ) {
+        AnimatedContent(
+            targetState = Screen(page, openPackage),
+            modifier = Modifier.fillMaxSize(),
+            transitionSpec = { (fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 40 }) togetherWith fadeOut(tween(120)) },
+            label = "page",
+        ) { screen ->
+            screen.packageName?.let { AppDetailPage(engine, it, onBack = { openPackage = null }) }
+                ?: PAGES[screen.page].content(engine) { openPackage = it }
         }
     }
 }

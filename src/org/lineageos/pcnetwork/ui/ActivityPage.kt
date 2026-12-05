@@ -1,16 +1,20 @@
 package org.lineageos.pcnetwork.ui
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.SyncAlt
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.SyncAlt
+import androidx.compose.material.icons.outlined.Timeline
+import androidx.compose.material.icons.outlined.TravelExplore
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -21,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.lineageos.pcnetwork.NetworkEngine
@@ -28,15 +33,15 @@ import org.lineageos.pcnetwork.R
 import org.lineageos.pcnetwork.core.DnsQuery
 import org.lineageos.pcnetwork.core.Flow
 
-private class ActivityView(val titleRes: Int)
+private class ActivityView(val titleRes: Int, val icon: ImageVector)
 
 private val VIEWS = listOf(
-    ActivityView(R.string.activity_now),
-    ActivityView(R.string.activity_history),
-    ActivityView(R.string.activity_lookups),
+    ActivityView(R.string.activity_now, Icons.Outlined.SyncAlt),
+    ActivityView(R.string.activity_history, Icons.Outlined.History),
+    ActivityView(R.string.activity_lookups, Icons.Outlined.TravelExplore),
 )
 
-/** Who connects to what: the open connections, the recent ones and the lookups. Tap a row to block its domain. */
+/** Who connects to what: the open connections, the recent ones and the lookups. Click a row to block its domain. */
 @Composable
 fun ActivityPage(engine: NetworkEngine) {
     val active by engine.activeFlows.collectAsState()
@@ -44,46 +49,103 @@ fun ActivityPage(engine: NetworkEngine) {
     val lookups by engine.lookups.collectAsState()
     var view by rememberSaveable { mutableIntStateOf(0) }
     var target by remember { mutableStateOf<BlockTarget?>(null) }
+    val onFlow = { flow: Flow -> target = buildTarget(engine, flow.uid, flow.host) }
 
-    fun labelOf(uid: Int): String = engine.catalog.findEntryForUid(uid)?.label ?: "uid $uid"
-    fun targetOf(uid: Int, host: String?) =
-        BlockTarget(host, engine.catalog.findEntryForUid(uid)?.packageName, labelOf(uid))
-
-    PageFrame {
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 12.dp, start = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            VIEWS.forEachIndexed { index, spec ->
-                FilterChip(selected = view == index, onClick = { view = index }, label = { Text(stringResource(spec.titleRes)) })
+    LazyPage {
+        item {
+            PageHeader(
+                title = stringResource(R.string.tab_activity),
+                subtitle = stringResource(R.string.activity_subtitle),
+                leading = { IconTile(Icons.Outlined.Timeline, Accent.PRIMARY, size = 56.dp) },
+            )
+        }
+        gap()
+        item { ActivityStats(active, lookups) }
+        gap()
+        item {
+            CardSegment(isFirst = true, isLast = false) {
+                CardHeader(
+                    stringResource(VIEWS[view].titleRes),
+                    Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp),
+                    icon = VIEWS[view].icon,
+                    accent = Accent.SECONDARY,
+                    actions = { ViewSwitch(view) { view = it } },
+                )
             }
         }
-        Panel(Modifier.weight(1f).padding(bottom = 16.dp)) {
-            LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
-                when (view) {
-                    0 -> flowItems(engine, active, ::labelOf) { target = targetOf(it.uid, it.host) }
-                    1 -> flowItems(engine, history, ::labelOf) { target = targetOf(it.uid, it.host) }
-                    else -> items(lookups, key = { "${it.uid}-${it.timeMs}-${it.host}" }) { query ->
-                        LookupRow(query, labelOf(query.uid)) { target = targetOf(query.uid, query.host) }
-                    }
-                }
-            }
+        when (view) {
+            0 -> flowItems(engine, active, onFlow)
+            1 -> flowItems(engine, history, onFlow)
+            else -> lookupItems(engine, lookups) { target = buildTarget(engine, it.uid, it.host) }
         }
+        item { CardSegment(isFirst = false, isLast = true) { Spacer(Modifier.height(4.dp)) } }
     }
     target?.let { BlockDialog(engine, it) { target = null } }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.flowItems(
-    engine: NetworkEngine,
-    flows: List<Flow>,
-    labelOf: (Int) -> String,
-    onClick: (Flow) -> Unit,
-) {
-    if (flows.isEmpty()) item { EmptyNote(Icons.Filled.SyncAlt, stringResource(R.string.connections_none)) }
-    items(flows, key = { "${it.key}-${it.uid}-${it.firstSeenMs}" }) { flow ->
-        FlowRow(engine, flow, labelOf(flow.uid)) { onClick(flow) }
-    }
+private fun buildTarget(engine: NetworkEngine, uid: Int, host: String?): BlockTarget {
+    val entry = engine.catalog.findEntryForUid(uid)
+    return BlockTarget(host, entry?.packageName, entry?.label ?: "uid $uid")
 }
 
 @Composable
-private fun LookupRow(query: DnsQuery, appLabel: String, onClick: () -> Unit) {
-    val failed = if (query.isOk) null else stringResource(R.string.lookup_failed)
-    FlowTextRow(query.host, listOfNotNull(appLabel, failed).joinToString(" · "), onClick)
+private fun ActivityStats(active: List<Flow>, lookups: List<DnsQuery>) {
+    StatGrid(
+        listOf<@Composable (Modifier) -> Unit>(
+            { modifier -> StatCard(stringResource(R.string.stat_connections), active.size.toString(), Icons.Outlined.SyncAlt, Accent.PRIMARY, modifier) },
+            { modifier ->
+                StatCard(stringResource(R.string.stat_apps_connected), active.map { it.uid }.distinct().size.toString(), Icons.Outlined.Apps, Accent.SECONDARY, modifier)
+            },
+            { modifier -> StatCard(stringResource(R.string.activity_lookups), lookups.size.toString(), Icons.Outlined.TravelExplore, Accent.TERTIARY, modifier) },
+            { modifier ->
+                StatCard(stringResource(R.string.stat_failed_lookups), lookups.count { !it.isOk }.toString(), Icons.Outlined.ErrorOutline, Accent.ERROR, modifier)
+            },
+        ),
+    )
+}
+
+@Composable
+private fun ViewSwitch(view: Int, onChange: (Int) -> Unit) {
+    SingleChoiceSegmentedButtonRow {
+        VIEWS.forEachIndexed { index, spec ->
+            SegmentedButton(
+                selected = view == index,
+                onClick = { onChange(index) },
+                shape = SegmentedButtonDefaults.itemShape(index, VIEWS.size),
+                label = { Text(stringResource(spec.titleRes)) },
+            )
+        }
+    }
+}
+
+private fun LazyListScope.flowItems(engine: NetworkEngine, flows: List<Flow>, onClick: (Flow) -> Unit) {
+    if (flows.isEmpty()) {
+        item {
+            CardSegment(isFirst = false, isLast = false) {
+                EmptyState(Icons.Outlined.SyncAlt, stringResource(R.string.connections_none), body = stringResource(R.string.connections_none_body), isCompact = true)
+            }
+        }
+        return
+    }
+    stickyHeader(key = "flow-columns") { CardSegment(isFirst = false, isLast = false) { FlowColumnsHeader() } }
+    items(flows, key = { "${it.key}-${it.uid}-${it.firstSeenMs}" }) { flow ->
+        CardSegment(isFirst = false, isLast = false) {
+            val label = remember(flow.uid) { engine.catalog.findEntryForUid(flow.uid)?.label ?: "uid ${flow.uid}" }
+            FlowRow(engine, flow, label) { onClick(flow) }
+        }
+    }
+}
+
+private fun LazyListScope.lookupItems(engine: NetworkEngine, lookups: List<DnsQuery>, onClick: (DnsQuery) -> Unit) {
+    if (lookups.isEmpty()) {
+        item {
+            CardSegment(isFirst = false, isLast = false) {
+                EmptyState(Icons.Outlined.TravelExplore, stringResource(R.string.lookups_none), isCompact = true)
+            }
+        }
+        return
+    }
+    items(lookups, key = { "${it.uid}-${it.timeMs}-${it.host}" }) { query ->
+        CardSegment(isFirst = false, isLast = false) { LookupRow(engine, query) { onClick(query) } }
+    }
 }
