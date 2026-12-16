@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Диспетчер сети</string>
+
+    <string name="tab_apps">Приложения</string>
+    <string name="tab_activity">Активность</string>
+    <string name="tab_defaults">Новые приложения</string>
+
+    <string name="search_apps">Поиск приложений</string>
+    <string name="show_system_apps">Показывать системные приложения</string>
+    <string name="section_now">Сейчас используют сеть</string>
+    <string name="section_all_apps">Все приложения</string>
+    <string name="no_apps">Приложения не найдены.</string>
+    <string name="summary_open">Без ограничений</string>
+    <string name="summary_blocked">Заблокировано: %1$s</string>
+    <string name="summary_limited">Ограничено</string>
+    <string name="rate_line">Скачивание %1$s/с, отправка %2$s/с</string>
+    <string name="back">Назад</string>
+
+    <string name="block_wifi">Блокировать Wi-Fi</string>
+    <string name="block_mobile">Блокировать мобильные данные</string>
+    <string name="block_ethernet">Блокировать Ethernet</string>
+    <string name="block_vpn">Блокировать VPN</string>
+    <string name="block_all">Блокировать все сети</string>
+    <string name="block_background">Блокировать в фоне</string>
+    <string name="short_wifi">Wi-Fi</string>
+    <string name="short_mobile">Мобильные данные</string>
+    <string name="short_ethernet">Ethernet</string>
+    <string name="short_vpn">VPN</string>
+    <string name="short_all">Все сети</string>
+    <string name="short_background">Фон</string>
+    <string name="hint_block_all">У приложения нет доступа к сети.</string>
+    <string name="hint_block_background">Приложение блокируется, пока его нет на экране.</string>
+    <string name="section_restrictions">Ограничения</string>
+
+    <string name="section_bandwidth">Ограничение скорости</string>
+    <string name="limit_download">Скачивание (КБ/с)</string>
+    <string name="limit_upload">Отправка (КБ/с)</string>
+    <string name="limit_hint">Оставьте пустым, чтобы не ограничивать.</string>
+    <string name="limit_save">Сохранить ограничения</string>
+    <string name="limit_saved">Ограничения сохранены.</string>
+    <string name="limit_failed">Не удалось применить ограничения. Повторите попытку.</string>
+
+    <string name="section_domains">Заблокированные домены</string>
+    <string name="domain_add_label">Домен, например example.com</string>
+    <string name="domain_add">Заблокировать</string>
+    <string name="domain_invalid">Недопустимый домен. Используйте имя вида example.com.</string>
+    <string name="domain_none">Нет заблокированных доменов.</string>
+    <string name="domain_remove">Разблокировать</string>
+    <string name="domain_all_apps">Все приложения</string>
+    <string name="domain_save_failed">Не удалось сохранить правила для доменов. Повторите попытку.</string>
+
+    <string name="section_connections">Подключения</string>
+    <string name="connections_none">Подключений пока нет.</string>
+    <string name="traffic_line">Отправлено %1$s, получено %2$s</string>
+    <string name="unknown_app">Другое</string>
+
+    <string name="activity_now">Сейчас</string>
+    <string name="activity_history">История</string>
+    <string name="activity_lookups">Запросы DNS</string>
+    <string name="lookup_failed">Ошибка</string>
+
+    <string name="block_dialog_title">Заблокировать %1$s</string>
+    <string name="block_dialog_all">Заблокировать для всех приложений</string>
+    <string name="block_dialog_no_domain">Для этого подключения домен неизвестен.</string>
+    <string name="cancel">Отмена</string>
+
+    <string name="defaults_intro">Приложения, установленные с этого момента, запускаются с этими ограничениями.</string>
+    <string name="defaults_domains_note">Правила для доменов применяются DNS-фильтром.</string>
+    <string name="apps_subtitle">Выберите, к чему может обращаться каждое приложение.</string>
+    <string name="activity_subtitle">Подключения и запросы DNS ваших приложений.</string>
+    <string name="search_clear">Очистить поиск</string>
+    <string name="no_apps_body">Попробуйте другое имя или покажите системные приложения.</string>
+    <string name="stat_active">Активно сейчас</string>
+    <string name="stat_restricted">Ограничено</string>
+    <string name="stat_download">Скачивание</string>
+    <string name="stat_upload">Отправка</string>
+    <string name="stat_of_total">Всего: %1$d</string>
+    <string name="stat_connections">Открытые подключения</string>
+    <string name="stat_apps_connected">Приложений с подключениями</string>
+    <string name="stat_failed_lookups">Неудачные запросы</string>
+    <string name="rate_per_second">%1$s/с</string>
+    <string name="column_destination">Назначение</string>
+    <string name="column_sent">Отправлено</string>
+    <string name="column_received">Получено</string>
+    <string name="connections_none_body">Они появятся здесь, когда приложения будут использовать сеть.</string>
+    <string name="lookups_none">Запросов пока нет.</string>
+</resources>
