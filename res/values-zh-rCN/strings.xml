@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">网络管理器</string>
+
+    <string name="tab_apps">应用</string>
+    <string name="tab_activity">活动</string>
+    <string name="tab_defaults">新应用</string>
+
+    <string name="search_apps">搜索应用</string>
+    <string name="show_system_apps">显示系统应用</string>
+    <string name="section_now">当前正在联网</string>
+    <string name="section_all_apps">全部应用</string>
+    <string name="no_apps">未找到应用。</string>
+    <string name="summary_open">无限制</string>
+    <string name="summary_blocked">已阻止：%1$s</string>
+    <string name="summary_limited">已限速</string>
+    <string name="rate_line">下载 %1$s/s，上传 %2$s/s</string>
+    <string name="back">返回</string>
+
+    <string name="block_wifi">阻止 Wi-Fi</string>
+    <string name="block_mobile">阻止移动数据</string>
+    <string name="block_ethernet">阻止以太网</string>
+    <string name="block_vpn">阻止 VPN</string>
+    <string name="block_all">阻止所有网络</string>
+    <string name="block_background">阻止后台联网</string>
+    <string name="short_wifi">Wi-Fi</string>
+    <string name="short_mobile">移动数据</string>
+    <string name="short_ethernet">以太网</string>
+    <string name="short_vpn">VPN</string>
+    <string name="short_all">所有网络</string>
+    <string name="short_background">后台</string>
+    <string name="hint_block_all">该应用将完全无法联网。</string>
+    <string name="hint_block_background">该应用未在前台显示时将被阻止联网。</string>
+    <string name="section_restrictions">限制</string>
+
+    <string name="section_bandwidth">带宽限制</string>
+    <string name="limit_download">下载速度（KB/s）</string>
+    <string name="limit_upload">上传速度（KB/s）</string>
+    <string name="limit_hint">留空表示不限制。</string>
+    <string name="limit_save">保存限制</string>
+    <string name="limit_saved">已保存限制。</string>
+    <string name="limit_failed">无法应用限制，请重试。</string>
+
+    <string name="section_domains">已阻止的域名</string>
+    <string name="domain_add_label">域名，例如 example.com</string>
+    <string name="domain_add">阻止</string>
+    <string name="domain_invalid">不是有效的域名，请使用类似 example.com 的格式。</string>
+    <string name="domain_none">没有已阻止的域名。</string>
+    <string name="domain_remove">取消阻止</string>
+    <string name="domain_all_apps">全部应用</string>
+    <string name="domain_save_failed">无法保存域名规则，请重试。</string>
+
+    <string name="section_connections">连接</string>
+    <string name="connections_none">尚无连接记录。</string>
+    <string name="traffic_line">已发送 %1$s，已接收 %2$s</string>
+    <string name="unknown_app">其他</string>
+
+    <string name="activity_now">当前</string>
+    <string name="activity_history">历史记录</string>
+    <string name="activity_lookups">域名查询</string>
+    <string name="lookup_failed">失败</string>
+
+    <string name="block_dialog_title">阻止 %1$s</string>
+    <string name="block_dialog_all">对所有应用阻止</string>
+    <string name="block_dialog_no_domain">此连接没有已知域名。</string>
+    <string name="cancel">取消</string>
+
+    <string name="defaults_intro">此后新安装的应用将默认应用这些限制。</string>
+    <string name="defaults_domains_note">域名规则由 DNS 过滤器执行。</string>
+    <string name="apps_subtitle">选择每个应用可以访问的网络。</string>
+    <string name="activity_subtitle">应用的网络连接与域名查询记录。</string>
+    <string name="search_clear">清除搜索</string>
+    <string name="no_apps_body">请尝试其他名称或开启显示系统应用。</string>
+    <string name="stat_active">当前活跃</string>
+    <string name="stat_restricted">已受限</string>
+    <string name="stat_download">下载</string>
+    <string name="stat_upload">上传</string>
+    <string name="stat_of_total">共 %1$d 个应用</string>
+    <string name="stat_connections">活跃连接</string>
+    <string name="stat_apps_connected">已联网应用</string>
+    <string name="stat_failed_lookups">失败的查询</string>
+    <string name="rate_per_second">%1$s/s</string>
+    <string name="column_destination">目标地址</string>
+    <string name="column_sent">已发送</string>
+    <string name="column_received">已接收</string>
+    <string name="connections_none_body">当应用使用网络时，连接记录会显示在这里。</string>
+    <string name="lookups_none">尚无域名查询记录。</string>
+</resources>
