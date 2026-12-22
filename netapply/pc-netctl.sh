@@ -30,39 +30,59 @@ hook() {
     "$1" -w -t "$2" -C "$3" -j "$4" 2>/dev/null || "$1" -w -t "$2" -I "$3" 1 -j "$4"
 }
 
+# One restore file per IP family: the global limit names local networks, and an address of one family is an
+# error for the other tool.
+restore_file() {
+    case "$1" in
+        iptables) echo $D/rules.restore ;;
+        ip6tables) echo $D/rules6.restore ;;
+    esac
+}
+
 apply_tables() {
     [ -s $D/rules.restore ] || return 0
     for tool in iptables ip6tables; do
-        "${tool}-restore" -w -n < $D/rules.restore || return 1
+        "${tool}-restore" -w -n < "$(restore_file "$tool")" || return 1
         hook "$tool" mangle PREROUTING pcnet_in || return 1
         hook "$tool" mangle POSTROUTING pcnet_out || return 1
         hook "$tool" filter OUTPUT pcnet_bg || return 1
     done
 }
 
+# Shell variables are global: each function below keeps names of its own.
+# classes.conf (core/ShapingPlan.kt, buildClasses): "root <default minor>", then one class per line,
+# "inner|leaf <parent> <minor> <rate kbit> <ceil kbit>", parents first; a leaf gets fq_codel under it.
+add_class() {
+    dev=$1 kind=$2 parent=$3 minor=$4 rate=$5 ceil=$6
+    /system/bin/tc class add dev "$dev" parent "$parent" classid 1:$minor htb rate ${rate}kbit ceil ${ceil}kbit || return 1
+    [ "$kind" = leaf ] || return 0
+    /system/bin/tc qdisc add dev "$dev" parent 1:$minor handle $minor: fq_codel
+}
+
 shape_device() {
     dev=$1
     /system/bin/tc qdisc del dev "$dev" root 2>/dev/null
     [ -s $D/classes.conf ] || return 0
-    /system/bin/tc qdisc add dev "$dev" root handle 1: htb default 1 || return 1
-    /system/bin/tc class add dev "$dev" parent 1: classid 1:1 htb rate 10gbit || return 1
-    while read -r kind minor kbit; do
-        [ "$kind" = class ] || continue
-        /system/bin/tc class add dev "$dev" parent 1:1 classid 1:$minor htb rate ${kbit}kbit ceil ${kbit}kbit
-        /system/bin/tc qdisc add dev "$dev" parent 1:$minor handle $minor: fq_codel
+    dev_status=0
+    while read -r kind a b c d e; do
+        case "$kind" in
+            root) /system/bin/tc qdisc add dev "$dev" root handle 1: htb default "$a" || return 1 ;;
+            inner|leaf) add_class "$dev" "$kind" "$a" "$b" "$c" "$d" || dev_status=1 ;;
+        esac
     done < $D/classes.conf
+    return $dev_status
 }
 
 # Every interface but loopback: an app's packets leave through whichever one the route picks, and through
 # the VPN's tunnel before the VPN app's own socket.
 apply_queues() {
-    status=0
+    queues_status=0
     for path in /sys/class/net/*; do
         dev=${path##*/}
         [ "$dev" = lo ] && continue
-        shape_device "$dev" || status=1
+        shape_device "$dev" || queues_status=1
     done
-    return $status
+    return $queues_status
 }
 
 apply() {

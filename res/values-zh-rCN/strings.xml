@@ -85,4 +85,20 @@
     <string name="column_received">已接收</string>
     <string name="connections_none_body">当应用使用网络时，连接记录会显示在这里。</string>
     <string name="lookups_none">尚无域名查询记录。</string>
+
+    <string name="tab_device">全局限速</string>
+    <string name="device_subtitle">为所有流量设置一个速度上限。</string>
+    <string name="section_device_limit">速度上限</string>
+    <string name="device_limit_note">应用自身的限速更低时以其为准。留空表示不限速。</string>
+    <string name="device_limit_on">限制整台设备</string>
+    <string name="device_limit_hint">所有应用、后台任务和系统服务合计。</string>
+    <string name="limit_shared_hint">对该组的所有应用合计生效。留空表示不限速。</string>
+    <string name="group_system">Android 系统</string>
+    <string name="group_phone">电话服务</string>
+    <string name="group_bluetooth">蓝牙</string>
+    <string name="group_nfc">NFC</string>
+    <string name="group_network">网络服务</string>
+    <string name="group_media">媒体和下载</string>
+    <string name="group_contacts">联系人存储</string>
+    <string name="group_shell">Shell</string>
 </resources>

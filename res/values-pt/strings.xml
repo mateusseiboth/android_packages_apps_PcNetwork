@@ -76,4 +76,20 @@
     <string name="column_received">Recebido</string>
     <string name="connections_none_body">Elas aparecem aqui enquanto os apps usam a rede.</string>
     <string name="lookups_none">Nenhuma consulta ainda.</string>
+
+    <string name="tab_device">Limite geral</string>
+    <string name="device_subtitle">Um limite de velocidade para todo o tráfego.</string>
+    <string name="section_device_limit">Limite de velocidade</string>
+    <string name="device_limit_note">Um app com limite próprio menor continua com ele. Deixe vazio para não limitar.</string>
+    <string name="device_limit_on">Limitar o dispositivo todo</string>
+    <string name="device_limit_hint">Todos os apps, tarefas em segundo plano e serviços do sistema juntos.</string>
+    <string name="limit_shared_hint">Vale para todos os apps deste grupo juntos. Deixe vazio para não limitar.</string>
+    <string name="group_system">Sistema Android</string>
+    <string name="group_phone">Serviços de telefonia</string>
+    <string name="group_bluetooth">Bluetooth</string>
+    <string name="group_nfc">NFC</string>
+    <string name="group_network">Serviços de rede</string>
+    <string name="group_media">Mídia e downloads</string>
+    <string name="group_contacts">Armazenamento de contatos</string>
+    <string name="group_shell">Shell</string>
 </resources>

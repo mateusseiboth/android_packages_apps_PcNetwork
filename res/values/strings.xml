@@ -85,4 +85,20 @@
     <string name="column_received">Received</string>
     <string name="connections_none_body">They show up here while apps use the network.</string>
     <string name="lookups_none">No lookups yet.</string>
+
+    <string name="tab_device">Device limit</string>
+    <string name="device_subtitle">One speed limit for all traffic.</string>
+    <string name="section_device_limit">Speed limit</string>
+    <string name="device_limit_note">An app with a lower limit of its own keeps it. Leave empty for no limit.</string>
+    <string name="device_limit_on">Limit the whole device</string>
+    <string name="device_limit_hint">All apps, background work and system services together.</string>
+    <string name="limit_shared_hint">Applies to all the apps in this group together. Leave empty for no limit.</string>
+    <string name="group_system">Android system</string>
+    <string name="group_phone">Phone services</string>
+    <string name="group_bluetooth">Bluetooth</string>
+    <string name="group_nfc">NFC</string>
+    <string name="group_network">Network services</string>
+    <string name="group_media">Media and downloads</string>
+    <string name="group_contacts">Contacts storage</string>
+    <string name="group_shell">Shell</string>
 </resources>

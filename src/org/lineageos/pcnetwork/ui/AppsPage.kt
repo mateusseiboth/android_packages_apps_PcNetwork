@@ -76,7 +76,7 @@ fun AppsPage(engine: NetworkEngine, onOpen: (String) -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var isShowingSystem by rememberSaveable { mutableStateOf(false) }
 
-    val visible = apps.filter { (isShowingSystem || !it.isSystem) && it.label.contains(query, ignoreCase = true) }
+    val visible = apps.filter { (isShowingSystem || !it.isSystem) && it.matches(query) }
     val (busy, idle) = visible.partition { rates[it.uid]?.isBusy == true }
     val busyByTraffic = busy.sortedByDescending { rates[it.uid]!!.let { rate -> rate.sentPerSecond + rate.receivedPerSecond } }
     val restricted = remember(apps, findRule) { apps.count { isRestricted(findRule(it.packageName)) } }
@@ -220,7 +220,7 @@ private fun AppRow(engine: NetworkEngine, app: AppEntry, rule: AppRule, rate: Ra
         AppIcon(engine.catalog, app.packageName, app.label)
         Column(Modifier.weight(1f)) {
             Text(app.label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(app.packageName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(describeEntry(app), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         rate?.takeIf { it.isBusy }?.let { RateColumns(it) }
         TonalLabel(summarizeRule(rule), accentOf(rule), Modifier.widthIn(max = 240.dp))

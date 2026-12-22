@@ -45,5 +45,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- The shaper of the system user for the screens of every user (singleUser): with a headless system
+             user the person is user 10 or later. Only the system app may call it (ShapingProvider). -->
+        <provider
+            android:name=".ShapingProvider"
+            android:authorities="org.lineageos.pcnetwork.shaping"
+            android:singleUser="true"
+            android:exported="true" />
     </application>
 </manifest>

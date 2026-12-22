@@ -4,7 +4,7 @@ The per-app network manager of LineageOS for PCs, in the spirit of a desktop app
 behavior are the only reference; no code or assets come from other projects.
 
 Per app it can block Wi-Fi, mobile data, Ethernet, VPN, every network, or the background only, and limit download
-and upload speed. A connection monitor shows which apps connect to which domains and addresses, how much they
+and upload speed. One more limit covers the whole device: every app, background work and system service together. A connection monitor shows which apps connect to which domains and addresses, how much they
 sent and received, and the recent history; from a connection (or a lookup) a domain is blocked for
 every app. New apps can start with defaults (for example blocked on mobile data).
 
@@ -21,7 +21,12 @@ colors follow the system's wallpaper palette, light or dark.
   small trend line), then one list: a search field, the apps using the network right now (with their live
   download and upload) on top, then all apps. Each row has the app's icon, its name and package, and a colored
   label with its restrictions; the section titles stay on top while the list scrolls. A chip in the header shows
-  or hides the system apps.
+  or hides the system apps. The list has one row per uid that holds `INTERNET`, system uids included: apps that
+  share a uid are one row named after the group (*Android system* for `android.uid.system`, *Phone services*,
+  *Media and downloads*...) with the launcher names of its apps on the second line, and the search finds a group
+  by any of them (*System updates* finds *Android system*, the installer runs as the system uid). A limit on a
+  group limits its apps together; the system refuses its per-app restrictions to uids that are not apps, so a
+  group's page has only the speed limit.
 - **An app**: its icon, name and restriction label in the header, its current download, upload and open
   connections, then the six switches (Wi-Fi, mobile data, Ethernet, VPN, all networks, background), the
   bandwidth limit (download and upload in KB/s, empty is no limit) and the app's connections (click one to
@@ -32,6 +37,8 @@ colors follow the system's wallpaper palette, light or dark.
   received in right-aligned columns under a header that stays on top.
 - **New apps**: the restrictions apps installed from now on start with, and the domains blocked for every app,
   side by side. Apps already installed when the manager first ran keep what they have.
+- **Device limit**: one download and upload limit (KB/s) for all the traffic of the device, with a switch. Saving
+  values turns it on; turning it off keeps them. An app's own limit still applies when it is lower.
 
 ## What it reuses, and what it adds
 
@@ -40,7 +47,7 @@ colors follow the system's wallpaper palette, light or dark.
 | Block Wi-Fi, mobile data, VPN, all networks | LineageOS's own per-uid policy: `NetworkPolicyManager` `POLICY_REJECT_WIFI`, `_CELLULAR`, `_VPN`, `_ALL` (the same switches as Settings > App info > Mobile data & Wi-Fi). `ConnectivityService` keeps a uid off the networks of a rejected transport; `_ALL` is the firewall rule. The manager writes the bits it owns and leaves the others (Data Saver's) alone; Settings and the manager show the same state. | `PolicyGateway.kt`, `core/NetBlock.kt` |
 | Block Ethernet | New `POLICY_REJECT_ETHERNET` (0x80000) next to those, in the same allowed-transports path. Needs the frameworks/base commit on branch `netmanager`. | frameworks/base `NetworkPolicyManager.java`, `NetworkPolicyManagerService.java` |
 | Block in the background | The app's uid gets a `REJECT` while its process importance is below perceptible (`ActivityManager.addOnUidImportanceListener`), removed when it comes back to the screen. Works on every network, not only metered ones. | `NetworkEngine.kt`, `core/ShapingPlan.kt` |
-| Bandwidth limit | iptables and tc, see below. | `core/ShapingPlan.kt`, `netapply/pc-netctl.sh` |
+| Bandwidth limit, per app and for the whole device | iptables and tc, applied by the system user's process, see below. | `core/ShapingPlan.kt`, `Shaper.kt`, `netapply/pc-netctl.sh` |
 | Connection monitor | Socket table + connection tracking + DNS lookup events, see below. | `core/Flows.kt`, `core/NetParsers.kt`, `DnsListener.kt` |
 | Domain blocking | Rules file for the DNS filter, see below. | `core/DomainRules.kt` |
 
@@ -70,19 +77,51 @@ limits use what the kernel has:
   routing uses is untouched), and in mangle PREROUTING the replies of marked connections are dropped above the
   rate with `-m hashlimit --hashlimit-above`. This is policing: TCP reads the drops as congestion and slows down
   to about the rate, UDP just loses packets.
-- Limits are approximate (bursts of a second pass), and cover IPv4 and IPv6 (one restore file for both tools).
-  Up to 4000 limited apps. An app that opened a connection through a VPN is limited on the tunnel's egress and
+- **The whole device** (`core/GlobalLimit.kt`): upload is an HTB parent class `1:1` at the limit, with every
+  app's class and a default class `1:2` (all other traffic, background and system services, and what tethered
+  devices send) under it. Each child is guaranteed an even share of the parent and borrows up to its own ceiling
+  (an app's ceiling is the lower of its limit and the global one), so together they never pass the global limit
+  and the stricter one wins. Download is one shared `hashlimit` bucket (`pcnet_dl_all`, no hash mode) after the
+  apps' rules, so a packet an app's rule lets through still counts toward the total. Traffic with the local
+  networks (10/8, 172.16/12, 192.168/16, 169.254/16, multicast and broadcast; fe80::/10, fc00::/7, ff00::/8) goes
+  to class `1:3` outside the parent and skips the download bucket, so file copies in the LAN, casting and
+  loopback are not limited by it. An app's own limit still applies to its local traffic, as before.
+- Limits are approximate (bursts of a second pass), and cover IPv4 and IPv6 (one restore file per family, since
+  the local networks are addresses of one family). The download buckets of IPv4 and IPv6 are separate, so
+  traffic over both at once can pass a download limit up to twice. Up to 4000 limited apps. An app that opened a connection through a VPN is limited on the tunnel's egress and
   the VPN app's own uid is not touched.
 - The rules live in our own chains (`pcnet_out`, `pcnet_in`, `pcnet_bg`) with one jump each inserted at position
-  1; netd's chains are never flushed. Reapplied at boot and whenever a network appears or goes.
+  1; netd's chains are never flushed. Reapplied at boot and whenever a network appears, goes or changes its
+  interfaces (any network: VPNs, networks without internet, clat's stacked interface); every interface but
+  loopback gets the queue tree again.
+
+### Users (headless system user)
+
+The device runs with a headless system user: the person is user 10 or later, and the manager's screens run there
+in a second process of the app, as that user's system uid (1001000 for user 10). That uid is neither `system` nor in
+its group, so it cannot open `/data/misc/pcnet` (system, 0770), and its process is not alive at boot. So:
+
+- `Shaper.kt` runs only in the system user's process (persistent, alive from boot). It is the only one that writes
+  the rules and starts `pc_netapply`, watches the networks and the apps' importance (the background block, for the
+  uids of every user), and keeps what it applies in its own files (`files/shaping/user-<id>` per user, by uid, and
+  `global.tsv`), so the limits are back at boot before anyone signs in.
+- `ShapingProvider.kt` (`singleUser`, exported, the system app id only) is the way in for the engine of every user,
+  the system user's included: `set_rules` (the caller's user's rules by uid; uids of other users are dropped),
+  `set_global`, `get_state` (the global limit and whether the last apply worked), and `openFile("snapshot")` for the
+  monitor (a new snapshot, read only).
+- Each user's `NetworkEngine` keeps that user's choices (`rules.tsv`, by package), resolves the uids in its own user
+  and hands them over after each change, at start and after any package change (a reinstalled app has a new uid).
 
 ### Root side
 
 The app cannot run iptables or tc, and SELinux forbids every app to read `/proc/net/tcp` and
 `/proc/net/nf_conntrack`. So a small root script, `netapply/pc-netctl.sh`, runs as two oneshot init services
 (`pc_netapply`, `pc_netsnap`, `netapply/pc-netctl.rc`), started by the app with `ctl.start` (the same pattern as
-PcDisks' daemon). The app writes `rules.restore`, `classes.conf` and `version` in `/data/misc/pcnet`; the script
-loads the modules, restores the rules, sets up the queues and writes `status` (`<version> ok`). For the monitor
+PcDisks' daemon). The app (its system user's process, `Shaper`) writes `rules.restore` (iptables),
+`rules6.restore` (ip6tables), `classes.conf` and `version` in `/data/misc/pcnet`; the script loads the modules,
+restores the rules, sets up the queues and writes `status` (`<version> ok`). `classes.conf` is the HTB tree, one
+line each: `root <default minor>`, then `inner|leaf <parent> <minor> <rate kbit> <ceil kbit>`, parents first; a
+leaf gets `fq_codel` under it. For the monitor
 it writes `snapshot` (the four socket tables and the connection tracking table).
 
 ### Connection monitor
@@ -156,10 +195,18 @@ lacks (`tools/stubs`). The owner asked for no tests in this project.
 5. Limits: set 200 KB/s download on the browser, download a large file; the speed settles near 200 KB/s
    (`adb shell iptables -t mangle -S pcnet_in`, `adb shell tc -s class show dev eth0`). Upload: set 100 KB/s and
    upload to a speed test.
-6. Monitor: Activity > Now lists the browser's connections with domains; Lookups lists the names. `adb logcat -s
+6. System apps: *Show system apps*, search *System updates*: the *Android system* row shows it. Its page has only the
+   speed limit; set 300 KB/s download and check for updates with a download running (`iptables -t mangle -S
+   pcnet_out` has the rule for uid 1001000 when the person is user 10).
+7. Device limit: Device limit > 500 KB/s download, 100 KB/s upload. A download in any app and a speed test settle
+   near them; an app with 200 KB/s keeps 200. `tc -s class show dev eth0` shows `1:1` at 800 kbit and `1:2`;
+   `iptables -t mangle -S pcnet_in` ends with the `pcnet_dl_all` rule. A copy to a LAN address (`adb push` over
+   the network, a share in Files) is not limited. Reboot without signing in: `tc qdisc show dev eth0` has the
+   tree again. Switch Wi-Fi and Ethernet: the new interface gets it too.
+8. Monitor: Activity > Now lists the browser's connections with domains; Lookups lists the names. `adb logcat -s
    pc-netctl PcNetwork` shows the script's result. Tap a row > Block for this app / for all apps and check
    `adb shell cat /data/misc/pc-dnsfilter/app-rules.json`.
-7. New apps: set *New apps* > Block mobile data, install an APK (`adb install`), open its page: the switch is on.
+9. New apps: set *New apps* > Block mobile data, install an APK (`adb install`), open its page: the switch is on.
 
 ## Not verified without a build
 
@@ -170,6 +217,8 @@ registration and the callback binder call under SELinux, `addOnUidImportanceList
 
 ## Files
 
-- `core/`: `NetBlock`, `AppRule` and its codec, `DomainRules`, `ShapingPlan`, `NetParsers`, `DnsLog`, `Flows`.
-- `src/`: `NetworkEngine` (brain), `PolicyGateway`, `NetCtl`, `DnsListener`, `RuleStore`, `AppCatalog`, `ui/`.
+- `core/`: `NetBlock`, `AppRule` and its codec, `GlobalLimit` and the codecs the shaper keeps, `DomainRules`,
+  `ShapingPlan`, `NetParsers`, `DnsLog`, `Flows`.
+- `src/`: `NetworkEngine` (brain, every user), `Shaper` and `ShapingProvider` (system user), `ShapingClient`,
+  `PolicyGateway`, `NetCtl`, `DnsListener`, `RuleStore`, `AppCatalog`, `ui/`.
 - `netapply/`: the root script and its init rc. `sepolicy/private/`: the policy. `etc/`: privileged permissions.

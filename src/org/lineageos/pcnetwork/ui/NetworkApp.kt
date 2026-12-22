@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.runtime.Composable
@@ -42,12 +44,13 @@ private val PAGES = listOf(
     PageSpec(R.string.tab_apps, Icons.Outlined.Apps, Icons.Filled.Apps) { engine, onOpen -> AppsPage(engine, onOpen) },
     PageSpec(R.string.tab_activity, Icons.Outlined.Timeline, Icons.Filled.Timeline) { engine, _ -> ActivityPage(engine) },
     PageSpec(R.string.tab_defaults, Icons.Outlined.Tune, Icons.Filled.Tune) { engine, _ -> DefaultsPage(engine) },
+    PageSpec(R.string.tab_device, Icons.Outlined.Speed, Icons.Filled.Speed) { engine, _ -> DeviceLimitPage(engine) },
 )
 
 /** What fills the page area: one of the pages, or an app opened from the list over it. */
 private data class Screen(val page: Int, val packageName: String?)
 
-/** The sidebar with the three pages, and one app's page over them when an app is opened. */
+/** The sidebar with the pages, and one app's page over them when an app is opened. */
 @Composable
 fun NetworkApp(engine: NetworkEngine, startPackage: String?) {
     var openPackage by rememberSaveable { mutableStateOf(startPackage) }

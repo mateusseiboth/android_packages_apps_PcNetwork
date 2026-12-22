@@ -1,0 +1,78 @@
+package org.lineageos.pcnetwork
+
+import android.content.ContentProvider
+import android.content.ContentValues
+import android.database.Cursor
+import android.net.Uri
+import android.os.Binder
+import android.os.Bundle
+import android.os.ParcelFileDescriptor
+import android.os.Process
+import android.os.UserHandle
+import java.io.FileNotFoundException
+import kotlinx.coroutines.runBlocking
+import org.lineageos.pcnetwork.core.GlobalLimitCodec
+import org.lineageos.pcnetwork.core.UidRuleCodec
+
+/**
+ * The shaper of the system user for the engine of every user (singleUser: with a headless system user the
+ * person is user 10 or later and calls as that user's system uid). Only the system app id may call it.
+ *   set_rules(rules)   the caller's user's rules by uid (UidRuleCodec)
+ *   set_global(global) the limit of the whole device (GlobalLimitCodec)
+ *   get_state          answers like the others: global, shaping_ok
+ *   openFile snapshot  a new snapshot of the socket and connection tracking tables, read only
+ */
+class ShapingProvider : ContentProvider() {
+    private val shaper: Shaper? get() = (context?.applicationContext as? PcNetworkApp)?.shaper
+
+    private val methods: Map<String, (Shaper, Int, Bundle?) -> Unit> = mapOf(
+        METHOD_SET_RULES to { shaper, userId, extras ->
+            shaper.setUserRules(userId, UidRuleCodec.decode(extras?.getString(KEY_RULES).orEmpty()))
+        },
+        METHOD_SET_GLOBAL to { shaper, _, extras ->
+            shaper.setGlobal(GlobalLimitCodec.decode(extras?.getString(KEY_GLOBAL).orEmpty()))
+        },
+        METHOD_GET_STATE to { _, _, _ -> },
+    )
+
+    override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+        val shaper = shaper ?: return null
+        val action = methods[method] ?: return null
+        val caller = Binder.getCallingUid()
+        if (!isSystemApp(caller)) return null
+        action(shaper, UserHandle.getUserId(caller), extras)
+        return buildState(shaper)
+    }
+
+    override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
+        val shaper = shaper ?: throw FileNotFoundException(uri.toString())
+        if (!isSystemApp(Binder.getCallingUid()) || uri.lastPathSegment != PATH_SNAPSHOT) throw FileNotFoundException(uri.toString())
+        val file = runBlocking { shaper.takeSnapshot() } ?: throw FileNotFoundException(uri.toString())
+        return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+    }
+
+    private fun isSystemApp(uid: Int): Boolean = UserHandle.getAppId(uid) == Process.SYSTEM_UID
+
+    private fun buildState(shaper: Shaper): Bundle = Bundle().apply {
+        putString(KEY_GLOBAL, GlobalLimitCodec.encode(shaper.global.value))
+        putBoolean(KEY_SHAPING_OK, shaper.isShapingOk.value)
+    }
+
+    override fun onCreate() = true
+    override fun query(uri: Uri, p: Array<String>?, s: String?, a: Array<String>?, o: String?): Cursor? = null
+    override fun getType(uri: Uri): String? = null
+    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
+    override fun delete(uri: Uri, s: String?, a: Array<String>?) = 0
+    override fun update(uri: Uri, v: ContentValues?, s: String?, a: Array<String>?) = 0
+
+    companion object {
+        const val AUTHORITY = "org.lineageos.pcnetwork.shaping"
+        const val METHOD_SET_RULES = "set_rules"
+        const val METHOD_SET_GLOBAL = "set_global"
+        const val METHOD_GET_STATE = "get_state"
+        const val PATH_SNAPSHOT = "snapshot"
+        const val KEY_RULES = "rules"
+        const val KEY_GLOBAL = "global"
+        const val KEY_SHAPING_OK = "shaping_ok"
+    }
+}

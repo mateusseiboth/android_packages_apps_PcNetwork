@@ -1,15 +1,11 @@
 package org.lineageos.pcnetwork
 
-import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkRequest
 import android.net.TrafficStats
-import java.util.concurrent.ConcurrentHashMap
+import android.os.Process
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.lineageos.pcnetwork.core.AppRule
 import org.lineageos.pcnetwork.core.DnsLog
 import org.lineageos.pcnetwork.core.DnsQuery
@@ -28,28 +25,27 @@ import org.lineageos.pcnetwork.core.DomainRulesJson
 import org.lineageos.pcnetwork.core.Flow
 import org.lineageos.pcnetwork.core.FlowJoiner
 import org.lineageos.pcnetwork.core.FlowTracker
+import org.lineageos.pcnetwork.core.GlobalLimit
 import org.lineageos.pcnetwork.core.NetBlock
 import org.lineageos.pcnetwork.core.RateMeter
-import org.lineageos.pcnetwork.core.ShapingPlan
 import org.lineageos.pcnetwork.core.SnapshotParser
 
 /** What the last apply achieved, for the screens to say. */
 data class EngineStatus(val isShapingOk: Boolean = true, val isDomainFileOk: Boolean = true)
 
 /**
- * The manager's brain, alive from boot (PcNetworkApp). It writes the system's per-app restrictions, builds
- * the bandwidth and background rules and hands them to the root script, watches the connections and the
- * DNS lookups, and gives new apps the defaults.
+ * The manager's brain in each user's process (the system user's is alive from boot, PcNetworkApp). It writes
+ * the system's per-app restrictions, hands the rules of this user's apps and the global limit to the shaper
+ * of the system user (ShapingProvider), watches the connections and the DNS lookups, and gives new apps the
+ * defaults.
  */
 class NetworkEngine(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val gateway = PolicyGateway(context)
-    private val netCtl = NetCtl()
+    private val shaping = ShapingClient(context)
     private val meter = RateMeter()
-    private val importances = ConcurrentHashMap<Int, Int>()
     private val viewers = AtomicInteger(0)
     private val applyRequests = Channel<Unit>(Channel.CONFLATED)
-    private var hasApplied = false
 
     val store = RuleStore(context)
     val catalog = AppCatalog(context)
@@ -62,6 +58,7 @@ class NetworkEngine(private val context: Context) {
     private val historyState = MutableStateFlow<List<Flow>>(emptyList())
     private val lookupsState = MutableStateFlow<List<DnsQuery>>(emptyList())
     private val statusState = MutableStateFlow(EngineStatus())
+    private val globalState = MutableStateFlow(GlobalLimit())
 
     /** The system's restrictions per uid (they also change from Settings > App info). */
     val blocks: StateFlow<Map<Int, Set<NetBlock>>> = blocksState
@@ -71,13 +68,14 @@ class NetworkEngine(private val context: Context) {
     val lookups: StateFlow<List<DnsQuery>> = lookupsState
     val status: StateFlow<EngineStatus> = statusState
 
+    /** The speed limit of the whole device, as the shaper of the system user keeps it. */
+    val global: StateFlow<GlobalLimit> = globalState
+
     fun start() {
         giveFirstRunBaseline()
         tracker.loadHistory(store.readHistory())
         DnsListener(dns).keepRegistered(scope)
-        watchNewPackages()
-        watchNetworks()
-        watchImportance()
+        watchPackages()
         scope.launch { runApplyLoop() }
         scope.launch { runMonitorLoop() }
         refreshBlocks()
@@ -93,11 +91,13 @@ class NetworkEngine(private val context: Context) {
     fun saveRule(packageName: String, rule: AppRule) {
         val uid = catalog.findUid(packageName) ?: return
         store.setRule(packageName, rule)
-        scope.launch(Dispatchers.IO) {
-            gateway.write(uid, rule.blocks)
-            refreshBlocks()
-        }
+        scope.launch(Dispatchers.IO) { writeBlocks(uid, rule) }
         requestApply()
+    }
+
+    fun saveGlobal(limit: GlobalLimit) {
+        globalState.value = limit
+        scope.launch(Dispatchers.IO) { shaping.setGlobal(limit)?.let(::onShapingState) }
     }
 
     fun setDefaults(rule: AppRule) = store.setDefaults(rule)
@@ -128,16 +128,30 @@ class NetworkEngine(private val context: Context) {
         applyRequests.trySend(Unit)
     }
 
+    // The system refuses restrictions on uids that are not apps (Android system and the other shared groups).
+    private fun writeBlocks(uid: Int, rule: AppRule) {
+        if (!Process.isApplicationUid(uid)) return
+        gateway.write(uid, rule.blocks)
+        refreshBlocks()
+    }
+
     private fun giveFirstRunBaseline() {
         if (!store.isFirstRun) return
         store.markKnown(catalog.findApps().map { it.packageName })
     }
 
-    private fun watchNewPackages() {
-        val filter = IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply { addDataScheme("package") }
+    // Any change reads the app list again (System updates appears when its launcher entry is turned on at
+    // boot) and hands the rules again (a reinstalled app has a new uid).
+    private fun watchPackages() {
+        val filter = IntentFilter().apply {
+            PACKAGE_ACTIONS.forEach(::addAction)
+            addDataScheme("package")
+        }
         context.registerReceiver(object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return
+                catalog.invalidate()
+                requestApply()
+                if (intent.action != Intent.ACTION_PACKAGE_ADDED || intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return
                 intent.data?.schemeSpecificPart?.let(::onPackageAdded)
             }
         }, filter)
@@ -148,49 +162,27 @@ class NetworkEngine(private val context: Context) {
         if (packageName in store.knownPackages) return
         store.markKnown(listOf(packageName))
         val defaults = store.defaults.value
-        if (defaults.isEmpty || catalog.findEntry(packageName) == null) return
+        if (defaults.isEmpty || catalog.findEntry(packageName)?.isApp != true) return
         saveRule(packageName, defaults)
-    }
-
-    private fun watchNetworks() {
-        val connectivity = context.getSystemService(ConnectivityManager::class.java)
-        connectivity.registerNetworkCallback(NetworkRequest.Builder().build(), object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) = requestApply()
-
-            override fun onLost(network: Network) = requestApply()
-        })
-    }
-
-    private fun watchImportance() {
-        val manager = context.getSystemService(ActivityManager::class.java)
-        manager.addOnUidImportanceListener({ uid, importance ->
-            importances[uid] = importance
-            if (store.rules.value.isEmpty()) return@addOnUidImportanceListener
-            requestApply()
-        }, BACKGROUND_IMPORTANCE)
-    }
-
-    private fun isInBackground(uid: Int): Boolean {
-        val manager = context.getSystemService(ActivityManager::class.java)
-        val importance = importances.getOrPut(uid) { manager.getUidImportance(uid) }
-        return importance >= BACKGROUND_IMPORTANCE
     }
 
     private suspend fun runApplyLoop() {
         for (request in applyRequests) {
             delay(DEBOUNCE_MS)
-            applyOnce()
+            withContext(Dispatchers.IO) { applyOnce() }
         }
     }
 
-    private suspend fun applyOnce() {
+    private fun applyOnce() {
         val rulesByUid = store.rules.value.mapNotNull { (name, rule) -> catalog.findUid(name)?.let { it to rule } }.toMap()
-        val shaped = ShapingPlan.assign(rulesByUid)
-        val inBackground = rulesByUid.filter { (uid, rule) -> rule.isBackgroundBlocked && isInBackground(uid) }.keys
-        val isShapingOk = !hasApplied && shaped.isEmpty() && inBackground.isEmpty() ||
-            netCtl.apply(ShapingPlan.buildRestore(shaped, inBackground), ShapingPlan.buildClasses(shaped))
-        hasApplied = hasApplied || shaped.isNotEmpty() || inBackground.isNotEmpty()
-        statusState.value = EngineStatus(isShapingOk, exportDomainRules())
+        val state = shaping.setRules(rulesByUid)
+        state?.let(::onShapingState)
+        statusState.value = EngineStatus(state?.isShapingOk ?: false, exportDomainRules())
+    }
+
+    private fun onShapingState(state: ShapingState) {
+        globalState.value = state.global
+        statusState.value = statusState.value.copy(isShapingOk = state.isShapingOk)
     }
 
     private fun exportDomainRules(): Boolean {
@@ -204,6 +196,7 @@ class NetworkEngine(private val context: Context) {
         while (scope.isActive) {
             val isWatched = viewers.get() > 0
             if (isWatched) sampleRates()
+            if (isWatched) withContext(Dispatchers.IO) { shaping.readState() }?.let(::onShapingState)
             sampleFlows()
             if (ticks % HISTORY_SAVE_TICKS == 0) store.writeHistory(tracker.findHistory().reversed())
             ticks++
@@ -221,7 +214,7 @@ class NetworkEngine(private val context: Context) {
     }
 
     private suspend fun sampleFlows() {
-        val text = netCtl.readSnapshot() ?: return
+        val text = withContext(Dispatchers.IO) { shaping.readSnapshot() } ?: return
         val now = System.currentTimeMillis()
         val snapshot = SnapshotParser.parse(text)
         val flows = if (snapshot.conntrack.isEmpty()) FlowJoiner.joinSockets(snapshot.sockets, dns, now)
@@ -233,7 +226,7 @@ class NetworkEngine(private val context: Context) {
     }
 
     private companion object {
-        const val BACKGROUND_IMPORTANCE = ActivityManager.RunningAppProcessInfo.IMPORTANCE_PERCEPTIBLE
+        val PACKAGE_ACTIONS = listOf(Intent.ACTION_PACKAGE_ADDED, Intent.ACTION_PACKAGE_REMOVED, Intent.ACTION_PACKAGE_CHANGED)
         const val DEBOUNCE_MS = 400L
         const val FAST_MS = 2500L
         const val SLOW_MS = 30000L

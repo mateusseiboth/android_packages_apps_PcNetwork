@@ -85,4 +85,20 @@
     <string name="column_received">Получено</string>
     <string name="connections_none_body">Они появятся здесь, когда приложения будут использовать сеть.</string>
     <string name="lookups_none">Запросов пока нет.</string>
+
+    <string name="tab_device">Общий лимит</string>
+    <string name="device_subtitle">Один лимит скорости для всего трафика.</string>
+    <string name="section_device_limit">Лимит скорости</string>
+    <string name="device_limit_note">Если у приложения свой лимит ниже, действует он. Оставьте пустым, чтобы не ограничивать.</string>
+    <string name="device_limit_on">Ограничить всё устройство</string>
+    <string name="device_limit_hint">Все приложения, фоновые задачи и системные службы вместе.</string>
+    <string name="limit_shared_hint">Действует на все приложения этой группы вместе. Оставьте пустым, чтобы не ограничивать.</string>
+    <string name="group_system">Система Android</string>
+    <string name="group_phone">Службы телефонии</string>
+    <string name="group_bluetooth">Bluetooth</string>
+    <string name="group_nfc">NFC</string>
+    <string name="group_network">Сетевые службы</string>
+    <string name="group_media">Медиа и загрузки</string>
+    <string name="group_contacts">Хранилище контактов</string>
+    <string name="group_shell">Оболочка</string>
 </resources>

@@ -12,30 +12,33 @@ import kotlinx.coroutines.withContext
 /**
  * Talks to pc-netctl.sh, the root side: the app writes the files in /data/misc/pcnet and starts the init
  * service with ctl.start; the script answers with a status file (apply) or a snapshot file (snap).
+ * Only the system user's process uses it (Shaper, ShapingProvider): with a headless system user the person's
+ * process runs as that user's system uid (1001000 for user 10), which cannot open the folder (system, 0770).
  */
 class NetCtl(private val dir: File = NetFiles.DIR) {
     private val applyLock = Mutex()
     private val snapLock = Mutex()
 
-    /** True when the script reports success for this version of the rules. */
-    suspend fun apply(restore: String, classes: String): Boolean = applyLock.withLock {
+    /** True when the script reports success for this version of the rules (one restore file per IP family). */
+    suspend fun apply(restore: String, restore6: String, classes: String): Boolean = applyLock.withLock {
         withContext(Dispatchers.IO) {
             val version = System.currentTimeMillis().toString()
             val isWritten = NetFiles.writeAtomic(File(dir, "rules.restore"), restore) &&
+                NetFiles.writeAtomic(File(dir, "rules6.restore"), restore6) &&
                 NetFiles.writeAtomic(File(dir, "classes.conf"), classes) &&
                 NetFiles.writeAtomic(File(dir, "version"), version)
             isWritten && runUntilStatus(version)
         }
     }
 
-    /** The text of a new snapshot of the socket and connection tracking tables, or null when none came. */
-    suspend fun readSnapshot(): String? = snapLock.withLock {
+    /** A new snapshot of the socket and connection tracking tables, or null when none came. */
+    suspend fun takeSnapshot(): File? = snapLock.withLock {
         withContext(Dispatchers.IO) {
             val file = File(dir, "snapshot")
             val before = file.lastModified()
             start(SERVICE_SNAP)
             waitFor { file.lastModified() != before }
-            file.takeIf { it.lastModified() != before }?.readText()
+            file.takeIf { it.lastModified() != before }
         }
     }
 

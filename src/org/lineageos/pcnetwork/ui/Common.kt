@@ -21,12 +21,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.lineageos.pcnetwork.AppCatalog
+import org.lineageos.pcnetwork.AppEntry
 import org.lineageos.pcnetwork.R
 import org.lineageos.pcnetwork.core.AppRule
 
 private const val ICON_PIXELS = 96
 
 fun formatBytes(context: Context, bytes: Long): String = Formatter.formatShortFileSize(context, bytes)
+
+/** The second line of an entry: the apps of a shared group, or the package name. */
+fun describeEntry(entry: AppEntry): String = entry.members.joinToString(", ").ifEmpty { entry.packageName }
 
 /** The app's icon from the package manager, or its first letter on a tonal circle. */
 @Composable

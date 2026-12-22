@@ -12,6 +12,11 @@
   the background block are iptables/tc rules built in `core/ShapingPlan.kt` and applied by `netapply/pc-netctl.sh`.
 - The app cannot read `/proc/net/tcp` (SELinux neverallow) or run iptables/tc: anything that needs them goes
   through `pc-netctl.sh` (`ctl.start pc_netapply` / `pc_netsnap`, files in `/data/misc/pcnet`).
+- Headless system user: the screens run in the person's user (uid 1001000 for user 10), which cannot open
+  `/data/misc/pcnet` and is not alive at boot. Only `Shaper` (system user's process) applies limits and takes
+  snapshots; every user's engine reaches it through `ShapingProvider` (`ShapingClient`). Never call `NetCtl` from
+  the engine. The app list is per uid with system uids included; the system refuses `setUidPolicy` on non-app uids,
+  so those entries get only the speed limit.
 - Domain blocking is only a rules file for the ad blocker's DNS filter (`/data/misc/pc-dnsfilter/app-rules.json`,
   contract in the README). Only rules for every app (`uid` -1) exist: the filter is a hosts file and ignores per-app ones. Do not touch the resolver, hosts or the ad blocker's component from here.
 - UI text: pt-BR in `res/values-pt`, English in `res/values`; what happened and what to do, no em dash, no design
