@@ -29,15 +29,16 @@ import org.lineageos.pcnetwork.core.GlobalLimit
 import org.lineageos.pcnetwork.core.NetBlock
 import org.lineageos.pcnetwork.core.RateMeter
 import org.lineageos.pcnetwork.core.SnapshotParser
+import org.lineageos.pcnetwork.core.UidDomainRule
 
 /** What the last apply achieved, for the screens to say. */
 data class EngineStatus(val isShapingOk: Boolean = true, val isDomainFileOk: Boolean = true)
 
 /**
  * The manager's brain in each user's process (the system user's is alive from boot, PcNetworkApp). It writes
- * the system's per-app restrictions, hands the rules of this user's apps and the global limit to the shaper
- * of the system user (ShapingProvider), watches the connections and the DNS lookups, and gives new apps the
- * defaults.
+ * the system's per-app restrictions, hands the rules of this user's apps, its domain rules and the global limit
+ * to the system side of the system user (ShapingProvider), watches the connections and the DNS lookups, and
+ * gives new apps the defaults.
  */
 class NetworkEngine(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -174,22 +175,26 @@ class NetworkEngine(private val context: Context) {
     }
 
     private fun applyOnce() {
-        val rulesByUid = store.rules.value.mapNotNull { (name, rule) -> catalog.findUid(name)?.let { it to rule } }.toMap()
-        val state = shaping.setRules(rulesByUid)
+        val state = shaping.setRules(buildRulesByUid())?.let { shaping.setDomainRules(buildDomainRules()) }
         state?.let(::onShapingState)
-        statusState.value = EngineStatus(state?.isShapingOk ?: false, exportDomainRules())
+        statusState.value = EngineStatus(state?.isShapingOk ?: false, state?.isDomainFileOk ?: false)
     }
 
     private fun onShapingState(state: ShapingState) {
         globalState.value = state.global
-        statusState.value = statusState.value.copy(isShapingOk = state.isShapingOk)
+        statusState.value = EngineStatus(state.isShapingOk, state.isDomainFileOk)
     }
 
-    private fun exportDomainRules(): Boolean {
-        val rules = store.domains.value.rules
-        if (rules.isEmpty() && !NetFiles.DNS_RULES.exists()) return true
-        return NetFiles.writeAtomic(NetFiles.DNS_RULES, DomainRulesJson.build(rules))
-    }
+    private fun buildRulesByUid(): Map<Int, AppRule> =
+        store.rules.value.mapNotNull { (name, rule) -> catalog.findUid(name)?.let { it to rule } }.toMap()
+
+    // Only the system user's process may write the DNS filter's file: the rules go there by uid, -1 for every
+    // app and an app's uid in this user otherwise (1010xxx for user 10), so two users' apps never collide.
+    private fun buildDomainRules(): List<UidDomainRule> =
+        store.domains.value.rules.mapNotNull { rule -> findDomainUid(rule)?.let { UidDomainRule(it, rule.domain) } }
+
+    private fun findDomainUid(rule: DomainRule): Int? =
+        DomainRulesJson.ALL_UIDS.takeIf { rule.isForAllApps } ?: catalog.findUid(rule.packageName)
 
     private suspend fun runMonitorLoop() {
         var ticks = 0

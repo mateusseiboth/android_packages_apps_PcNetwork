@@ -99,18 +99,23 @@ limits use what the kernel has:
 
 The device runs with a headless system user: the person is user 10 or later, and the manager's screens run there
 in a second process of the app, as that user's system uid (1001000 for user 10). That uid is neither `system` nor in
-its group, so it cannot open `/data/misc/pcnet` (system, 0770), and its process is not alive at boot. So:
+its group, so it cannot open `/data/misc/pcnet` (system, 0770) nor write `/data/misc/pc-dnsfilter` (system, 0775),
+and its process is not alive at boot. So:
 
 - `Shaper.kt` runs only in the system user's process (persistent, alive from boot). It is the only one that writes
   the rules and starts `pc_netapply`, watches the networks and the apps' importance (the background block, for the
   uids of every user), and keeps what it applies in its own files (`files/shaping/user-<id>` per user, by uid, and
   `global.tsv`), so the limits are back at boot before anyone signs in.
+- `DnsRuleWriter.kt` runs only there too: it is the only one that writes `app-rules.json`, with every user's domain
+  rules in one file, keeps them in `files/domains/user-<id>` (by uid) and writes the file again at boot.
 - `ShapingProvider.kt` (`singleUser`, exported, the system app id only) is the way in for the engine of every user,
   the system user's included: `set_rules` (the caller's user's rules by uid; uids of other users are dropped),
-  `set_global`, `get_state` (the global limit and whether the last apply worked), and `openFile("snapshot")` for the
-  monitor (a new snapshot, read only).
-- Each user's `NetworkEngine` keeps that user's choices (`rules.tsv`, by package), resolves the uids in its own user
-  and hands them over after each change, at start and after any package change (a reinstalled app has a new uid).
+  `set_global`, `set_domains` (the caller's user's domain rules: uid -1 for every app, otherwise a full uid of that
+  user; other users' uids are dropped), `get_state` (the global limit, whether the last apply worked and whether
+  `app-rules.json` was written), and `openFile("snapshot")` for the monitor (a new snapshot, read only).
+- Each user's `NetworkEngine` keeps that user's choices (`rules.tsv` by package, `domains.tsv`), resolves the uids
+  in its own user and hands them over after each change, at start and after any package change (a reinstalled app
+  has a new uid).
 
 ### Root side
 
@@ -141,18 +146,20 @@ it writes `snapshot` (the four socket tables and the connection tracking table).
 ### Domain blocking
 
 DNS filtering belongs to the ad blocker's component, so the manager does not touch the resolver or the hosts
-file. It writes `/data/misc/pc-dnsfilter/app-rules.json` (temp file and rename):
+file. The system user's process (`DnsRuleWriter`, see Users) writes `/data/misc/pc-dnsfilter/app-rules.json`
+(temp file and rename) with the rules of every user merged; the ad blocker (PcAdBlock, system user) watches the
+directory and rebuilds its hosts file 2 s after the file changes:
 
 ```json
-{"version":1,"rules":[{"uid":10123,"domain":"example.com","action":"block"}]}
+{"version":1,"rules":[{"uid":-1,"domain":"example.com","action":"block"}]}
 ```
 
-`uid` is always -1 (every app); subdomains are included. There is no per-app domain block: the ad blocker
-builds a hosts file, which cannot tell which app asked, and ignores any other uid, so the manager does not offer
-it. The rules are also kept in the app's own files
-(`domains.tsv`), so they survive when the filter is not there. If the file cannot be written the screen says so.
-**What applies the rules is the DNS filter**: until it reads this file and filters per uid, a blocked domain has no
-effect.
+`uid` -1 is every app; any other `uid` is a full uid (1010123 for app id 10123 in user 10), never an app id, so
+two users' apps do not collide. Subdomains are included. There is no per-app domain block: the ad blocker builds a
+hosts file, which cannot tell which app asked, and ignores any uid but -1, so the screens only offer rules for
+every app and today every `uid` is -1. A rule for every app from any user applies to the whole device (one hosts
+file). The rules are also kept in each user's own files (`domains.tsv`), so they survive when the filter is not
+there. If the system user's process refuses them or cannot write the file, the screen says so.
 
 ### New apps
 
@@ -204,8 +211,10 @@ lacks (`tools/stubs`). The owner asked for no tests in this project.
    the network, a share in Files) is not limited. Reboot without signing in: `tc qdisc show dev eth0` has the
    tree again. Switch Wi-Fi and Ethernet: the new interface gets it too.
 8. Monitor: Activity > Now lists the browser's connections with domains; Lookups lists the names. `adb logcat -s
-   pc-netctl PcNetwork` shows the script's result. Tap a row > Block for this app / for all apps and check
-   `adb shell cat /data/misc/pc-dnsfilter/app-rules.json`.
+   pc-netctl PcNetwork` shows the script's result. Tap a row > Block for all apps (as user 10) and check
+   `adb shell cat /data/misc/pc-dnsfilter/app-rules.json` (owner system, uid -1) and
+   `adb shell cat /data/user_de/0/org.lineageos.pcnetwork/files/domains/user-10`; with Ad blocking on, after about 2 s
+   the domain is in `/data/misc/pc-dnsfilter/hosts` and `ping` gets 0.0.0.0.
 9. New apps: set *New apps* > Block mobile data, install an APK (`adb install`), open its page: the switch is on.
 
 ## Not verified without a build
@@ -219,6 +228,6 @@ registration and the callback binder call under SELinux, `addOnUidImportanceList
 
 - `core/`: `NetBlock`, `AppRule` and its codec, `GlobalLimit` and the codecs the shaper keeps, `DomainRules`,
   `ShapingPlan`, `NetParsers`, `DnsLog`, `Flows`.
-- `src/`: `NetworkEngine` (brain, every user), `Shaper` and `ShapingProvider` (system user), `ShapingClient`,
-  `PolicyGateway`, `NetCtl`, `DnsListener`, `RuleStore`, `AppCatalog`, `ui/`.
+- `src/`: `NetworkEngine` (brain, every user), `Shaper`, `DnsRuleWriter` and `ShapingProvider` (system user),
+  `ShapingClient`, `PolicyGateway`, `NetCtl`, `DnsListener`, `RuleStore`, `AppCatalog`, `ui/`.
 - `netapply/`: the root script and its init rc. `sepolicy/private/`: the policy. `etc/`: privileged permissions.

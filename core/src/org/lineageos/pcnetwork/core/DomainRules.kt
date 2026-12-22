@@ -64,16 +64,43 @@ object DomainRuleCodec {
 }
 
 /**
- * The file the DNS filter reads (/data/misc/pc-dnsfilter/app-rules.json):
- * {"version":1,"rules":[{"uid":-1,"domain":"example.com","action":"block"}]}. Only uid -1 (every app) is
- * written: the ad blocker builds a hosts file, which cannot tell which app asked, and ignores any other uid.
+ * A domain rule as the DNS filter keeps it: by uid, [DomainRulesJson.ALL_UIDS] for every app, otherwise the app's
+ * full uid (user 10's apps are 1010xxx), so the same app id in two users never collides.
+ */
+data class UidDomainRule(val uid: Int, val domain: String) {
+    val isForAllApps: Boolean get() = uid == DomainRulesJson.ALL_UIDS
+}
+
+/** The rules of one user as text, for ShapingProvider and the system user's files: "uid<TAB>domain" per line. */
+object UidDomainRuleCodec {
+    private const val SEPARATOR = "\t"
+
+    fun encode(rules: Collection<UidDomainRule>): String =
+        sort(rules).joinToString("\n") { "${it.uid}$SEPARATOR${it.domain}" }
+
+    fun decode(text: String): Set<UidDomainRule> =
+        text.lines().mapNotNull { line ->
+            val uid = line.substringBefore(SEPARATOR).toIntOrNull()
+            val domain = line.substringAfter(SEPARATOR, "").takeIf(DomainNames::isValid)
+            uid?.let { domain?.let { UidDomainRule(uid, it) } }
+        }.toSet()
+
+    fun sort(rules: Collection<UidDomainRule>): List<UidDomainRule> =
+        rules.distinct().sortedWith(compareBy(UidDomainRule::uid, UidDomainRule::domain))
+}
+
+/**
+ * The file the DNS filter reads (/data/misc/pc-dnsfilter/app-rules.json), every user's rules in one:
+ * {"version":1,"rules":[{"uid":-1,"domain":"example.com","action":"block"}]}. uid -1 is every app; any other uid
+ * is a full uid. The ad blocker builds a hosts file, which cannot tell which app asked, so it applies only uid -1.
+ * Only valid names are written: the text goes into the JSON as is.
  */
 object DomainRulesJson {
     const val ALL_UIDS = -1
 
-    fun build(rules: List<DomainRule>): String {
-        val items = rules.filter { it.isForAllApps }.map {
-            """{"uid":$ALL_UIDS,"domain":"${it.domain}","action":"block"}"""
+    fun build(rules: Collection<UidDomainRule>): String {
+        val items = UidDomainRuleCodec.sort(rules).filter { DomainNames.isValid(it.domain) }.map {
+            """{"uid":${it.uid},"domain":"${it.domain}","action":"block"}"""
         }
         return """{"version":1,"rules":[${items.joinToString(",")}]}"""
     }

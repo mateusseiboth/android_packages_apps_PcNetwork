@@ -6,7 +6,10 @@ import java.io.File
 object NetFiles {
     val DIR = File("/data/misc/pcnet")
 
-    /** Read by the ad blocker (hosts file); only rules for every app (uid -1) are applied. */
+    /**
+     * Read by the ad blocker (hosts file); only rules for every app (uid -1) are applied. Written only by the
+     * system user's process (DnsRuleWriter): the directory is 0775 system.
+     */
     val DNS_RULES = File("/data/misc/pc-dnsfilter/app-rules.json")
 
     /** Temp file and rename, so a reader never sees half a file. Returns false when the folder refuses it. */

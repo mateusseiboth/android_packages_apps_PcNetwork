@@ -8,10 +8,15 @@ import android.util.Log
 import org.lineageos.pcnetwork.core.AppRule
 import org.lineageos.pcnetwork.core.GlobalLimit
 import org.lineageos.pcnetwork.core.GlobalLimitCodec
+import org.lineageos.pcnetwork.core.UidDomainRule
+import org.lineageos.pcnetwork.core.UidDomainRuleCodec
 import org.lineageos.pcnetwork.core.UidRuleCodec
 
-/** What the shaper of the system user answered: the global limit and whether the last apply worked. */
-data class ShapingState(val global: GlobalLimit, val isShapingOk: Boolean)
+/**
+ * What the system side of the system user answered: the global limit, whether the last apply worked and
+ * whether the DNS filter's rules file was written.
+ */
+data class ShapingState(val global: GlobalLimit, val isShapingOk: Boolean, val isDomainFileOk: Boolean)
 
 /** The engine's side of ShapingProvider: the same calls from every user, the system user's included. */
 class ShapingClient(context: Context) {
@@ -23,6 +28,10 @@ class ShapingClient(context: Context) {
 
     fun setGlobal(limit: GlobalLimit): ShapingState? =
         call(ShapingProvider.METHOD_SET_GLOBAL, ShapingProvider.KEY_GLOBAL, GlobalLimitCodec.encode(limit))
+
+    /** This user's domain rules: uid -1 for every app, otherwise a uid of this user. */
+    fun setDomainRules(rules: Collection<UidDomainRule>): ShapingState? =
+        call(ShapingProvider.METHOD_SET_DOMAINS, ShapingProvider.KEY_DOMAINS, UidDomainRuleCodec.encode(rules))
 
     fun readState(): ShapingState? = call(ShapingProvider.METHOD_GET_STATE, null, null)
 
@@ -42,6 +51,7 @@ class ShapingClient(context: Context) {
         return ShapingState(
             GlobalLimitCodec.decode(reply.getString(ShapingProvider.KEY_GLOBAL).orEmpty()),
             reply.getBoolean(ShapingProvider.KEY_SHAPING_OK, true),
+            reply.getBoolean(ShapingProvider.KEY_DOMAINS_OK, true),
         )
     }
 
