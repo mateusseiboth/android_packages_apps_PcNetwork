@@ -1,5 +1,9 @@
 package android.net.metrics;
 public interface INetdEventListener extends android.os.IInterface {
+    int VERSION = 1;
+    String HASH = "";
+    int getInterfaceVersion();
+    String getInterfaceHash();
     void onDnsEvent(int netId, int eventType, int returnCode, int latencyMs, String hostname, String[] ipAddresses, int ipAddressesCount, int uid);
     void onPrivateDnsValidationEvent(int netId, String ipAddress, String hostname, boolean validated);
     void onConnectEvent(int netId, int error, int latencyMs, String ipAddr, int port, int uid);
