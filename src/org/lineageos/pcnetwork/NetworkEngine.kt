@@ -29,6 +29,7 @@ import org.lineageos.pcnetwork.core.NetBlock
 import org.lineageos.pcnetwork.core.RateMeter
 import org.lineageos.pcnetwork.core.SnapshotParser
 import org.lineageos.pcnetwork.core.UidDomainRule
+import org.lineageos.pcnetwork.vpn.TunnelBoard
 
 /** What the last apply achieved, for the screens to say. */
 data class EngineStatus(val isShapingOk: Boolean = true, val isDomainFileOk: Boolean = true)
@@ -51,6 +52,9 @@ class NetworkEngine(private val context: Context) {
     val catalog = AppCatalog(context)
     val dns = DnsLog()
     val tracker = FlowTracker()
+
+    /** This user's WireGuard tunnels, kept by the system user's process (VPN page). */
+    val tunnels = TunnelBoard(context)
 
     private val blocksState = MutableStateFlow<Map<Int, Set<NetBlock>>>(emptyMap())
     private val ratesState = MutableStateFlow<Map<Int, RateMeter.Rate>>(emptyMap())

@@ -13,6 +13,12 @@
     <uses-permission android:name="android.permission.READ_NETWORK_USAGE_HISTORY" />
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
     <uses-permission android:name="android.permission.SET_ACTIVITY_WATCHER" />
+    <!-- WireGuard (the VPN page): the tunnel is a network this app registers (NetworkAgent, signature permission),
+         its notification is posted in the person's user, and a QR code can be read with the camera. -->
+    <uses-permission android:name="android.permission.NETWORK_FACTORY" />
+    <uses-permission android:name="android.permission.INTERACT_ACROSS_USERS_FULL" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.CAMERA" />
 
     <application
         android:name=".PcNetworkApp"
@@ -39,6 +45,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
 
+            <!-- The VPN page (WireGuard tunnels): the tunnel's notification, and Settings > Network & internet > VPN. -->
+            <intent-filter>
+                <action android:name="org.lineageos.pcnetwork.action.VPN" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+
             <!-- Settings > App info > Network manager: opens the page of the app in EXTRA_PACKAGE_NAME. -->
             <intent-filter>
                 <action android:name="org.lineageos.pcnetwork.action.APP_RULES" />
@@ -54,5 +66,18 @@
             android:authorities="org.lineageos.pcnetwork.shaping"
             android:singleUser="true"
             android:exported="true" />
+
+        <!-- The WireGuard tunnels of the system user's process for the screens of every user (singleUser, the
+             system app id only: TunnelProvider). -->
+        <provider
+            android:name=".vpn.TunnelProvider"
+            android:authorities="org.lineageos.pcnetwork.tunnels"
+            android:singleUser="true"
+            android:exported="true" />
+
+        <!-- Disconnect on the connected tunnel's notification. -->
+        <receiver
+            android:name=".vpn.TunnelReceiver"
+            android:exported="false" />
     </application>
 </manifest>
