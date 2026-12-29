@@ -1,17 +1,38 @@
 # pc-netctl.sh (netapply/): runs iptables-restore, iptables, tc and modprobe, and reads /proc/net/tcp and
-# nf_conntrack for the network manager (PcNetwork). The domain is permissive (the whole device is
-# permissive for now), so it needs no allow rules yet.
+# nf_conntrack for the network manager (PcNetwork), and brings the WireGuard tunnel up and down (ip, wg).
 type pc_netctl, domain, coredomain;
 type pc_netctl_exec, system_file_type, exec_type, file_type;
 # The rules and the snapshot the app and the script pass to each other.
 type pc_netctl_data_file, file_type, data_file_type, core_data_file_type;
 init_daemon_domain(pc_netctl)
-permissive pc_netctl;
+# The script, toybox and the network tools (iptables-restore, iptables, tc, ip, modprobe; /system_ext/bin/wg).
+allow pc_netctl { shell_exec toolbox_exec system_file }:file rx_file_perms;
+allow pc_netctl kmsg_device:chr_file w_file_perms;
 
-# TODO enforcing. What the script needs: execute sh, toolbox and system_file binaries (iptables, ip6tables,
-# tc, modprobe, log), a netlink_route_socket and netlink_netfilter_socket with net_admin for iptables and tc,
-# net_admin and net_raw, reading the module files in vendor_file for modprobe and finit_module, writing
-# /proc/sys/net/netfilter/nf_conntrack_acct (proc_net_vpn or proc_net), reading proc_net_tcp_udp and
-# the conntrack table, reading and writing pc_netctl_data_file, and the xtables lock. For WireGuard (wgup, wgdown,
-# wgstat): ip (netlink_route_socket create/write with net_admin), /system_ext/bin/wg (system_file execute) and its
-# netlink_generic_socket to the wireguard family, and writing /proc/sys/net/ipv6/conf/wg0/disable_ipv6.
+# iptables, tc, ip and wg change the kernel's tables, qdiscs, links and the WireGuard device.
+allow pc_netctl self:global_capability_class_set { net_admin net_raw };
+allow pc_netctl self:netlink_route_socket { create_socket_perms_no_ioctl nlmsg_read nlmsg_write };
+allow pc_netctl self:netlink_netfilter_socket create_socket_perms_no_ioctl;
+allow pc_netctl self:netlink_generic_socket create_socket_perms_no_ioctl;
+allow pc_netctl self:rawip_socket create_socket_perms;
+allow pc_netctl self:udp_socket create_socket_perms;
+allowxperm pc_netctl self:udp_socket ioctl { SIOCGIFINDEX SIOCGIFFLAGS SIOCSIFFLAGS SIOCGIFMTU SIOCSIFMTU };
+# iptables -w: the xtables lock (/system/etc/xtables.lock), as netd takes it.
+allow pc_netctl system_file:file lock;
+
+# The modules the rules need (sch_htb, sch_fq_codel, xt_*, wireguard) from /vendor/lib/modules.
+allow pc_netctl self:capability sys_module;
+allow pc_netctl vendor_file:dir r_dir_perms;
+allow pc_netctl vendor_file:file r_file_perms;
+allow pc_netctl vendor_file:system module_load;
+
+# /proc/net (tcp, udp, nf_conntrack) for the snapshot; nf_conntrack_acct and wg0's disable_ipv6.
+r_dir_file(pc_netctl, proc_net)
+r_dir_file(pc_netctl, proc_net_tcp_udp)
+allow pc_netctl proc_net:file w_file_perms;
+r_dir_file(pc_netctl, sysfs_net)
+
+# The rules and the snapshot the app and the script pass to each other.
+allow pc_netctl pc_netctl_data_file:dir rw_dir_perms;
+allow pc_netctl pc_netctl_data_file:file create_file_perms;
+allow pc_netctl self:capability { dac_override dac_read_search };

@@ -224,10 +224,12 @@ the app does not use `VpnService` (that gives a tun device, which the kernel's W
 ## SELinux
 
 Labels and rules are in `sepolicy/private` (added to `SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS` by the device tree):
-`pc_netctl` (domain of the script, permissive for now, with the list of what enforcing will need), the script's
+`pc_netctl` (domain of the script, enforcing: the network tools, netlink, the modules, `/proc/net` and the data folder), the script's
 exec type, `pc_netctl_data_file` for `/data/misc/pcnet`, the `ctl.start` property type, and `system_app`'s access
 to them, to the DNS resolver service and the binder calls both ways. SELinux forbids apps `proc_net_tcp_udp`
-(a neverallow), which is why the root script reads it.
+(a neverallow), which is why the root script reads it. Still open for an enforcing build: the DNS listener
+(`IDnsResolver.registerEventListener` and the resolver's calls back) runs in the app, and AOSP's neverallows in
+`netd.te` keep apps away from the resolver's binder; it has to move into system_server or another domain they allow.
 
 ## Build
 
