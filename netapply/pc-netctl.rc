@@ -14,3 +14,22 @@ service pc_netsnap /system_ext/bin/pc-netctl.sh snap
     group root system
     disabled
     oneshot
+
+# WireGuard (the VPN page): set up and remove the kernel's interface, read its peers' status.
+service pc_wgup /system_ext/bin/pc-netctl.sh wgup
+    user root
+    group root system
+    disabled
+    oneshot
+
+service pc_wgdown /system_ext/bin/pc-netctl.sh wgdown
+    user root
+    group root system
+    disabled
+    oneshot
+
+service pc_wgstat /system_ext/bin/pc-netctl.sh wgstat
+    user root
+    group root system
+    disabled
+    oneshot

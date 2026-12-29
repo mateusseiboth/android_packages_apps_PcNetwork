@@ -12,4 +12,6 @@ permissive pc_netctl;
 # tc, modprobe, log), a netlink_route_socket and netlink_netfilter_socket with net_admin for iptables and tc,
 # net_admin and net_raw, reading the module files in vendor_file for modprobe and finit_module, writing
 # /proc/sys/net/netfilter/nf_conntrack_acct (proc_net_vpn or proc_net), reading proc_net_tcp_udp and
-# the conntrack table, reading and writing pc_netctl_data_file, and the xtables lock.
+# the conntrack table, reading and writing pc_netctl_data_file, and the xtables lock. For WireGuard (wgup, wgdown,
+# wgstat): ip (netlink_route_socket create/write with net_admin), /system_ext/bin/wg (system_file execute) and its
+# netlink_generic_socket to the wireguard family, and writing /proc/sys/net/ipv6/conf/wg0/disable_ipv6.
