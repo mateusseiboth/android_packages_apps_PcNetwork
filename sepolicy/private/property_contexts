@@ -1,2 +1,5 @@
 ctl.start$pc_netapply    u:object_r:ctl_pc_netctl_prop:s0
 ctl.start$pc_netsnap     u:object_r:ctl_pc_netctl_prop:s0
+ctl.start$pc_wgup        u:object_r:ctl_pc_netctl_prop:s0
+ctl.start$pc_wgdown      u:object_r:ctl_pc_netctl_prop:s0
+ctl.start$pc_wgstat      u:object_r:ctl_pc_netctl_prop:s0

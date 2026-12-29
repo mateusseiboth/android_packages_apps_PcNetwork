@@ -1,6 +1,7 @@
 // PcNetwork: the per-app network manager of LineageOS for PCs. Per app: block Wi-Fi, mobile data, Ethernet,
 // VPN, everything or the background, and a bandwidth limit; a connection monitor with the domains each app
-// talks to, from which a domain is blocked for one app or for all.
+// talks to, from which a domain is blocked for one app or for all; and WireGuard tunnels (the VPN page) on the
+// kernel's WireGuard, registered as the system's VPN network.
 // The rules, parsers, flow joining and plan building live in core/ and are plain Kotlin; src/ reads the
 // device and draws; netapply/ is the root script that runs iptables and tc.
 package {
@@ -29,6 +30,15 @@ android_app {
         // interfaces ConnectivityService uses, every registered listener gets every lookup.
         "dnsresolver_aidl_interface-V17-java",
         "netd_event_listener_interface-lateststable-java",
+        // WireGuard's wg-quick parser and keys (external/wireguard-android, our fork) and its annotations.
+        "wireguard-config",
+        "jsr305",
+        // A tunnel's QR code: read from the camera or from an image.
+        "zxing-core",
+        "androidx.camera_camera-core",
+        "androidx.camera_camera-camera2",
+        "androidx.camera_camera-lifecycle",
+        "androidx.camera_camera-compose",
         "androidx.activity_activity",
         "androidx.activity_activity-compose",
         "androidx.lifecycle_lifecycle-viewmodel",
@@ -53,6 +63,8 @@ android_app {
         "privapp-permissions-pcnetwork.xml",
         "pc-netctl.sh",
         "pc-netctl.rc",
+        // WireGuard's tool (external/wireguard-tools, our fork): pc-netctl.sh sets up the tunnel with it.
+        "wg",
     ],
 }
 

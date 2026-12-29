@@ -8,6 +8,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import org.lineageos.pcnetwork.ui.NetworkApp
 import org.lineageos.pcnetwork.ui.NetworkTheme
+import org.lineageos.pcnetwork.ui.VPN_PAGE
+import org.lineageos.pcnetwork.vpn.TunnelNotice
 
 class MainActivity : ComponentActivity() {
     private val engine: NetworkEngine get() = (application as PcNetworkApp).engine
@@ -15,9 +17,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val startPackage = intent?.getStringExtra(EXTRA_PACKAGE)
+        val startPage = VPN_PAGE.takeIf { intent?.action == TunnelNotice.ACTION_VPN } ?: 0
         setContent {
             NetworkTheme {
-                NetworkApp(engine, startPackage)
+                NetworkApp(engine, startPackage, startPage)
             }
         }
     }

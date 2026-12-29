@@ -2,6 +2,9 @@
 # Root side of the network manager (PcNetwork), started by init (pc-netctl.rc) when the app asks:
 #   pc-netctl.sh apply   puts the firewall rules and the egress queues from /data/misc/pcnet in place
 #   pc-netctl.sh snap    writes the socket table and the connection tracking table to /data/misc/pcnet/snapshot
+#   pc-netctl.sh wgup    sets up the WireGuard interface from wg.conf and wg.link (the VPN page), answers in wg.status
+#   pc-netctl.sh wgdown  removes the WireGuard interface, answers in wg.status
+#   pc-netctl.sh wgstat  writes the peers' status (wg show dump, without the private key) to wg.dump
 # The app cannot read /proc/net/tcp or nf_conntrack itself (SELinux forbids it to every app), and it cannot
 # run iptables or tc.
 D=/data/misc/pcnet
@@ -113,8 +116,64 @@ snap() {
     } > $D/snapshot.tmp && publish $D/snapshot
 }
 
+# WireGuard: the kernel's interface (drivers/net/wireguard, a module in /vendor/lib/modules), set up from the files
+# the app wrote (core/Tunnels.kt, WgFiles). The app then hands the interface to the system as a VPN network.
+WG=wg0
+WG_TOOL=/system_ext/bin/wg
+
+# wg.link: "mtu N", then "addr4 A/N" or "addr6 A/N" per address. New interfaces start with IPv6 off.
+wg_link() {
+    while read -r kind value; do
+        case "$kind" in
+            mtu) /system/bin/ip link set dev $WG mtu "$value" || return 1 ;;
+            addr4) /system/bin/ip -4 addr add "$value" dev $WG || return 1 ;;
+            addr6)
+                echo 0 > /proc/sys/net/ipv6/conf/$WG/disable_ipv6
+                /system/bin/ip -6 addr add "$value" dev $WG nodad || return 1
+                ;;
+        esac
+    done < $D/wg.link
+}
+
+# Prints ok, or the step that failed.
+wg_setup() {
+    /system/bin/ip link del $WG 2>/dev/null
+    load_modules wireguard
+    /system/bin/ip link add $WG type wireguard || { echo link; return; }
+    $WG_TOOL setconf $WG $D/wg.conf || { echo config; return; }
+    wg_link || { echo address; return; }
+    /system/bin/ip link set dev $WG up || { echo up; return; }
+    echo ok
+}
+
+wg_answer() {
+    echo "$(cat $D/wg.version 2>/dev/null) $1" > $D/wg.status.tmp && publish $D/wg.status
+    log "wireguard $2: $1"
+}
+
+# wg.conf holds the private key: it goes as soon as the kernel has it.
+wgup() {
+    result=$(wg_setup)
+    rm -f $D/wg.conf
+    [ "$result" = ok ] || /system/bin/ip link del $WG 2>/dev/null
+    wg_answer "$result" up
+}
+
+wgdown() {
+    /system/bin/ip link del $WG 2>/dev/null
+    wg_answer ok down
+}
+
+# The first line of the dump is the interface's, with its private key.
+wgstat() {
+    $WG_TOOL show $WG dump 2>/dev/null | sed 1d > $D/wg.dump.tmp && publish $D/wg.dump
+}
+
 case "$1" in
     apply) apply ;;
     snap) snap ;;
+    wgup) wgup ;;
+    wgdown) wgdown ;;
+    wgstat) wgstat ;;
     *) exit 1 ;;
 esac

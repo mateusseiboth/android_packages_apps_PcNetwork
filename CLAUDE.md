@@ -25,3 +25,8 @@
   explanations. A new string goes in both files.
 - Not run on a device yet (no build was allowed): see README, "Not verified without a build". Test in the VM first.
 - Commits: small, one topic, English, no AI attribution lines (no Co-Authored-By, no "Generated with").
+- WireGuard (VPN page, `src/vpn/`): the kernel's WireGuard plus a VPN `NetworkAgent` (`TYPE_VPN_OEM`), never
+  `VpnService` or wireguard-go. Only `TunnelController` (system user's process) touches `wg0` (through `NetCtl` and
+  `pc-netctl.sh wgup|wgdown|wgstat`), registers the network or calls `setRequireVpnForUids`; screens go through
+  `TunnelProvider`. wg-quick files are read and written only with WireGuard's classes (`wireguard-config`).
+  Off by default: nothing runs until a tunnel exists and is switched on.

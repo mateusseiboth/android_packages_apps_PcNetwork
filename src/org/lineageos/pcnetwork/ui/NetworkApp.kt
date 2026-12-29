@@ -17,10 +17,12 @@ import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -45,16 +47,20 @@ private val PAGES = listOf(
     PageSpec(R.string.tab_activity, Icons.Outlined.Timeline, Icons.Filled.Timeline) { engine, _ -> ActivityPage(engine) },
     PageSpec(R.string.tab_defaults, Icons.Outlined.Tune, Icons.Filled.Tune) { engine, _ -> DefaultsPage(engine) },
     PageSpec(R.string.tab_device, Icons.Outlined.Speed, Icons.Filled.Speed) { engine, _ -> DeviceLimitPage(engine) },
+    PageSpec(R.string.tab_vpn, Icons.Outlined.VpnKey, Icons.Filled.VpnKey) { engine, _ -> VpnPage(engine) },
 )
+
+/** The page the VPN intent (the tunnel's notification, Settings) opens. */
+val VPN_PAGE = PAGES.lastIndex
 
 /** What fills the page area: one of the pages, or an app opened from the list over it. */
 private data class Screen(val page: Int, val packageName: String?)
 
 /** The sidebar with the pages, and one app's page over them when an app is opened. */
 @Composable
-fun NetworkApp(engine: NetworkEngine, startPackage: String?) {
+fun NetworkApp(engine: NetworkEngine, startPackage: String?, startPage: Int = 0) {
     var openPackage by rememberSaveable { mutableStateOf(startPackage) }
-    var page by rememberSaveable { mutableIntStateOf(0) }
+    var page by rememberSaveable { mutableIntStateOf(startPage) }
     BackHandler(enabled = openPackage != null) { openPackage = null }
 
     AppWindow(
