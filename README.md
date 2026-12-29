@@ -39,6 +39,14 @@ colors follow the system's wallpaper palette, light or dark.
   side by side. Apps already installed when the manager first ran keep what they have.
 - **Device limit**: one download and upload limit (KB/s) for all the traffic of the device, with a switch. Saving
   values turns it on; turning it off keeps them. An app's own limit still applies when it is lower.
+- **VPN**: WireGuard tunnels, with no app to install. *Scan QR code* (the camera, or *Choose an image* for a
+  screenshot of the code), *Import file* (a `.conf`) or *Add tunnel* open the editor: this computer's name, private key
+  (*Generate*, with its public key to copy for the server), addresses, DNS, listen port and MTU; the apps (all, only
+  these, all except these, picked from a list); and the peers (public key, preshared key, endpoint, allowed IPs,
+  keepalive). Save checks the fields with WireGuard's own parser and says which one is wrong. In the list each tunnel
+  has a switch; the one up shows its peers' last handshake and traffic; *Always on* picks the tunnel that comes up on
+  its own, and *Block connections without VPN* keeps its apps off the internet while it is down. Off by default:
+  nothing runs until a tunnel is added and switched on.
 
 ## What it reuses, and what it adds
 
@@ -170,6 +178,49 @@ there. If the system user's process refuses them or cannot write the file, the s
 `PcNetworkApp` is persistent (`android:persistent`), so the engine runs from boot. It listens for
 `ACTION_PACKAGE_ADDED`; a package not in `known.txt` (taken on the first run) gets the defaults.
 
+### WireGuard VPN
+
+The tunnel is the kernel's WireGuard (`wireguard.ko`, built by the device's kernel config), not a userspace one, and
+the app does not use `VpnService` (that gives a tun device, which the kernel's WireGuard cannot take). Instead:
+
+- **Files**: each user's tunnels are wg-quick files in the system user's process' own storage
+  (`files/wireguard/user-<id>/<name>.conf`, system uid only), read and written with WireGuard's own classes
+  (`wireguard-config`: `com.wireguard.config` and `com.wireguard.crypto` of wireguard-android's tunnel library, our
+  fork in `external/wireguard-android`). `files/wireguard/always-on` is `<user>\t<name>\t<lockdown 0|1>`.
+- **Who does what** (`vpn/`): `TunnelController` runs only in the system user's process (it is the one that can
+  write `/data/misc/pcnet` and is alive from boot); every user's screens reach it through `TunnelProvider`
+  (`singleUser`, the system app id only, each user sees only its tunnels) with `TunnelClient`; `TunnelBoard` is the
+  page's model. One tunnel at a time on the device.
+- **Connecting**: the servers' names are resolved by the system user's process (uid 1000, outside the tunnel), then
+  `pc-netctl.sh wgup` (root) loads the module, creates `wg0`, runs `wg setconf` (`external/wireguard-tools`) with
+  `wg.conf` (written by `core/Tunnels.kt`, `WgFiles`; removed once read, it holds the private key), sets the MTU and
+  the addresses from `wg.link`, and answers `<version> ok` in `wg.status`. `wgdown` removes the interface, `wgstat`
+  writes `wg show wg0 dump` without its first line (the private key) to `wg.dump`.
+- **The tunnel's own packets**: `FwMark = 0xe0000`, netd's protected-from-VPN bit (what `VpnService.protect()` sets)
+  plus the system permission bits, with no network id: they match netd's rule for the default network
+  (`RouteController::modifyDefaultNetwork` asks for the system permission) and skip the VPN's rules, so they leave
+  through whichever network is the default and the tunnel roams with it.
+- **The network** (`TunnelNetwork`): a `NetworkAgent` with `TRANSPORT_VPN`, `VpnTransportInfo(TYPE_VPN_OEM)` (the
+  platform's type for VPNs that OEM code creates without `VpnService`), not bypassable, the uid ranges of the user
+  (`core/Tunnels.kt`, `VpnUids`, the same ranges as `Vpn.addUserToRanges`, without the manager's own uid), the
+  capabilities and `LinkProperties` the system's own VPNs get (`Vpn.agentConnect`, `Vpn.makeLinkProperties`): a route
+  per allowed IP range, DNS and search domains, MTU, and an unreachable default route for a family the tunnel does not
+  carry. It needs `NETWORK_FACTORY` (platform signature).
+- **Apps**: `IncludedApplications` / `ExcludedApplications` of the file (WireGuard's Android app writes the same keys)
+  become the uids of that user. Listed apps that are not installed are skipped; when none of the included ones is,
+  the tunnel covers every app.
+- **Always on and lockdown**: the tunnel marked always on connects when a default network comes (at boot too) and
+  retries every 30 s while it fails. Lockdown is `ConnectivityManager.setRequireVpnForUids` over the tunnel's uids
+  (what `Vpn.setVpnForcedLocked` calls for the platform's always-on VPN), kept in
+  `files/wireguard/lockdown-applied` with the boot id, so a restart of the process does not add the ranges twice.
+  Disconnecting by hand, or connecting another tunnel of the user, turns always on (and lockdown) off.
+- **What the system does not show**: the VPN key in the status bar and Settings > Network & internet > VPN only
+  know `VpnService` VPNs, so a connected tunnel has an ongoing notification (`TunnelNotice`, posted in the person's
+  user) with Disconnect (`TunnelReceiver`). A Settings entry opening `org.lineageos.pcnetwork.action.VPN` is a
+  proposal for the Settings owner.
+- **QR codes**: zxing (`zxing-core`) on CameraX frames (the first camera, a laptop's webcam) or on an image; only a
+  code that WireGuard's parser accepts ends the scan.
+
 ## SELinux
 
 Labels and rules are in `sepolicy/private` (added to `SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS` by the device tree):
@@ -184,7 +235,9 @@ to them, to the DNS resolver service and the binder calls both ways. SELinux for
 `POLICY_REJECT_ETHERNET` commit; the rest works on the stock framework (Ethernet just has no effect there). The
 app is platform-signed, privileged, `android.uid.system`, with its permissions in
 `etc/privapp-permissions-pcnetwork.xml`. Its Android.bp depends on `dnsresolver_aidl_interface-V17-java` and
-`netd_event_listener_interface-lateststable-java` (the interfaces `ConnectivityService` uses).
+`netd_event_listener_interface-lateststable-java` (the interfaces `ConnectivityService` uses). The VPN page needs
+`wireguard-config` (`external/wireguard-android`), `wg` (`external/wireguard-tools`, in `required`), `zxing-core` and
+CameraX; both WireGuard forks are in the device's `local_manifest.xml`.
 
 ## Checks without a build
 
@@ -222,18 +275,32 @@ lacks (`tools/stubs`). The owner asked for no tests in this project.
 9. New apps: set *New apps* > Block mobile data, install an APK (`adb install`), open its page: the switch is on.
 10. Rates (as user 10): open Apps with a download running in the browser. *Active now* counts it, *Download* and
    *Upload* show the speed with a moving line, the browser is under *Now* with its speed, and its page shows it too.
+11. WireGuard: on a Linux machine with `wg` (or a provider's config), make a server and a client config; VPN >
+   Import file with the client's `.conf` (or Scan QR code with `qrencode -t ansiutf8 < client.conf`). Switch it on:
+   *Connected*, a notification, the peer's handshake appears within seconds. `adb shell su -c 'wg show'`,
+   `adb shell su -c 'ip rule'` (the VPN's uid range rules for user 10), `adb shell dumpsys connectivity | grep -B2 -A8
+   'VPN'` (TYPE_VPN_OEM, the uid ranges), and a browser shows the server's address on an "what is my IP" page.
+   Apps: *Only these* with the browser, reconnect: only the browser goes through. Always on + Block connections
+   without VPN, stop the server: the browser has no internet, other apps of *Only these* neither; reboot: it connects
+   again before anyone signs in (`logcat -s PcNetworkVpn pc-netctl`). Disconnect from the notification.
 
 ## Not verified without a build
 
 The Soong module graph and the AIDL Java libraries' visibility, the init service start and the script on a real
 kernel (module names, iptables `-w` and `-C`, `--hashlimit-burst 32kb`, `tc` options), the DNS listener
 registration and the callback binder call under SELinux, `addOnUidImportanceListener`'s permission,
-`ctl.start` from the system app, and everything about the Ethernet transport in `ConnectivityService`.
+`ctl.start` from the system app, and everything about the Ethernet transport in `ConnectivityService`. For
+WireGuard: `ConnectivityService` taking a VPN `NetworkAgent` from this app (and the uid ranges), the `0xe0000` mark
+against netd's rules on this release, `setRequireVpnForUids` from the system app, `wg` built from our fork, and the
+camera through CameraX as the system uid.
 
 ## Files
 
 - `core/`: `NetBlock`, `AppRule` and its codec, `GlobalLimit` and the codecs the shaper keeps, `DomainRules`,
-  `ShapingPlan`, `NetParsers`, `DnsLog`, `Flows`.
+  `ShapingPlan`, `NetParsers`, `DnsLog`, `Flows`, `Tunnels` (names, uid ranges, the root script's WireGuard files,
+  the peers' status) and `TunnelDraft` (the editor's fields as a wg-quick file).
 - `src/`: `NetworkEngine` (brain, every user), `Shaper`, `DnsRuleWriter` and `ShapingProvider` (system user),
-  `ShapingClient`, `PolicyGateway`, `NetCtl`, `DnsListener`, `RuleStore`, `AppCatalog`, `ui/`.
+  `ShapingClient`, `PolicyGateway`, `NetCtl`, `DnsListener`, `RuleStore`, `AppCatalog`, `ui/`; `vpn/` the WireGuard
+  tunnels (`TunnelController`, `TunnelStore`, `TunnelNetwork`, `TunnelProvider` on the system user's side,
+  `TunnelClient`, `TunnelBoard`, `TunnelConfigs`, `TunnelDrafts`, `TunnelNotice`).
 - `netapply/`: the root script and its init rc. `sepolicy/private/`: the policy. `etc/`: privileged permissions.
