@@ -112,7 +112,8 @@ and its process is not alive at boot. So:
   the system user's included: `set_rules` (the caller's user's rules by uid; uids of other users are dropped),
   `set_global`, `set_domains` (the caller's user's domain rules: uid -1 for every app, otherwise a full uid of that
   user; other users' uids are dropped), `get_state` (the global limit, whether the last apply worked and whether
-  `app-rules.json` was written), and `openFile("snapshot")` for the monitor (a new snapshot, read only).
+  `app-rules.json` was written), `get_traffic` (the bytes each of the caller's user's uids sent and received;
+  uids of other users read -1), and `openFile("snapshot")` for the monitor (a new snapshot, read only).
 - Each user's `NetworkEngine` keeps that user's choices (`rules.tsv` by package, `domains.tsv`), resolves the uids
   in its own user and hands them over after each change, at start and after any package change (a reinstalled app
   has a new uid).
@@ -139,7 +140,10 @@ it writes `snapshot` (the four socket tables and the connection tracking table).
   app's uid, the name and the addresses, so this does not fight `ConnectivityService`'s listener). A connection
   to an address shows the name the same app got that address for. Apps that resolve names themselves (DNS over
   HTTPS inside the app) show the address only.
-- **Rates**: `TrafficStats` per uid, read every 2.5 s while a screen is open.
+- **Rates**: `TrafficStats` per uid, read every 2.5 s while a screen is open. `NetworkStatsService.getUidStats`
+  answers other uids only to uid 1000 exactly, so the system user's process reads them (`get_traffic`) for the
+  screens of every user: the person's process runs as 1001000 (user 10) and got -1 for every app, which left the
+  download, upload and *active now* cards at zero.
 - **Cadence**: every 2.5 s while a screen is open, every 30 s in the background to keep the history (500 flows,
   kept in `history.tsv` in the app's files). A very short connection between two readings can be missed.
 
@@ -216,6 +220,8 @@ lacks (`tools/stubs`). The owner asked for no tests in this project.
    `adb shell cat /data/user_de/0/org.lineageos.pcnetwork/files/domains/user-10`; with Ad blocking on, after about 2 s
    the domain is in `/data/misc/pc-dnsfilter/hosts` and `ping` gets 0.0.0.0.
 9. New apps: set *New apps* > Block mobile data, install an APK (`adb install`), open its page: the switch is on.
+10. Rates (as user 10): open Apps with a download running in the browser. *Active now* counts it, *Download* and
+   *Upload* show the speed with a moving line, the browser is under *Now* with its speed, and its page shows it too.
 
 ## Not verified without a build
 

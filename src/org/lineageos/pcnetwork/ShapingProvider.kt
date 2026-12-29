@@ -3,6 +3,7 @@ package org.lineageos.pcnetwork
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.database.Cursor
+import android.net.TrafficStats
 import android.net.Uri
 import android.os.Binder
 import android.os.Bundle
@@ -23,6 +24,9 @@ import org.lineageos.pcnetwork.core.UidRuleCodec
  *   set_global(global)   the limit of the whole device (GlobalLimitCodec)
  *   set_domains(domains) the caller's user's domain rules by uid, -1 for every app (UidDomainRuleCodec)
  *   get_state            answers like the others: global, shaping_ok, domains_ok
+ *   get_traffic(uids)    the bytes each uid sent and received so far (sent, received; -1 for a uid of another
+ *                        user): the system answers per uid traffic only to the system uid itself (1000), not to
+ *                        the system uid of user 10 (1001000), so the person's screens read it through here
  *   openFile snapshot    a new snapshot of the socket and connection tracking tables, read only
  */
 class ShapingProvider : ContentProvider() {
@@ -42,6 +46,7 @@ class ShapingProvider : ContentProvider() {
     )
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+        if (method == METHOD_GET_TRAFFIC) return readTraffic(extras)
         val side = systemSide ?: return null
         val action = methods[method] ?: return null
         val caller = Binder.getCallingUid()
@@ -56,6 +61,23 @@ class ShapingProvider : ContentProvider() {
         val file = runBlocking { side.shaper.takeSnapshot() } ?: throw FileNotFoundException(uri.toString())
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     }
+
+    // Not a state answer: no system side is read, only the counters, with this process's uid (1000), the only
+    // system uid NetworkStatsService.getUidStats answers for other uids.
+    private fun readTraffic(extras: Bundle?): Bundle? {
+        val caller = Binder.getCallingUid()
+        if (!isSystemApp(caller)) return null
+        val userId = UserHandle.getUserId(caller)
+        val uids = extras?.getIntArray(KEY_UIDS)?.map { uid -> uid.takeIf { UserHandle.getUserId(it) == userId } } ?: return null
+        return Bundle().apply {
+            putLongArray(KEY_SENT, readBytes(uids, TrafficStats::getUidTxBytes))
+            putLongArray(KEY_RECEIVED, readBytes(uids, TrafficStats::getUidRxBytes))
+        }
+    }
+
+    // A uid of another user (null here) reads as UNSUPPORTED, like a uid the system has no counters for.
+    private fun readBytes(uids: List<Int?>, read: (Int) -> Long): LongArray =
+        uids.map { uid -> uid?.let(read) ?: TrafficStats.UNSUPPORTED.toLong() }.toLongArray()
 
     private fun isSystemApp(uid: Int): Boolean = UserHandle.getAppId(uid) == Process.SYSTEM_UID
 
@@ -78,11 +100,15 @@ class ShapingProvider : ContentProvider() {
         const val METHOD_SET_GLOBAL = "set_global"
         const val METHOD_SET_DOMAINS = "set_domains"
         const val METHOD_GET_STATE = "get_state"
+        const val METHOD_GET_TRAFFIC = "get_traffic"
         const val PATH_SNAPSHOT = "snapshot"
         const val KEY_RULES = "rules"
         const val KEY_GLOBAL = "global"
         const val KEY_DOMAINS = "domains"
         const val KEY_SHAPING_OK = "shaping_ok"
         const val KEY_DOMAINS_OK = "domains_ok"
+        const val KEY_UIDS = "uids"
+        const val KEY_SENT = "sent"
+        const val KEY_RECEIVED = "received"
     }
 }

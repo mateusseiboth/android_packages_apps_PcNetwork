@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.net.TrafficStats
 import android.os.Process
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
@@ -200,7 +199,7 @@ class NetworkEngine(private val context: Context) {
         var ticks = 0
         while (scope.isActive) {
             val isWatched = viewers.get() > 0
-            if (isWatched) sampleRates()
+            if (isWatched) withContext(Dispatchers.IO) { sampleRates() }
             if (isWatched) withContext(Dispatchers.IO) { shaping.readState() }?.let(::onShapingState)
             sampleFlows()
             if (ticks % HISTORY_SAVE_TICKS == 0) store.writeHistory(tracker.findHistory().reversed())
@@ -209,12 +208,14 @@ class NetworkEngine(private val context: Context) {
         }
     }
 
+    // TrafficStats answers other uids only to the system uid of the system user (1000): this user's process (uid
+    // 1001000 for user 10) got -1 for every app, so no rates. The system user's process reads them for every user.
     private fun sampleRates() {
+        val uids = catalog.findApps().map { it.uid }.distinct().toIntArray()
+        val traffic = shaping.readTraffic(uids) ?: return
         val now = System.currentTimeMillis()
-        ratesState.value = catalog.findApps().associate { app ->
-            val sent = TrafficStats.getUidTxBytes(app.uid).coerceAtLeast(0)
-            val received = TrafficStats.getUidRxBytes(app.uid).coerceAtLeast(0)
-            app.uid to meter.update(app.uid, sent, received, now)
+        ratesState.value = traffic.mapValues { (uid, bytes) ->
+            meter.update(uid, bytes.sent.coerceAtLeast(0), bytes.received.coerceAtLeast(0), now)
         }
     }
 

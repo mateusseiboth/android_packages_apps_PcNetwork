@@ -18,6 +18,9 @@ import org.lineageos.pcnetwork.core.UidRuleCodec
  */
 data class ShapingState(val global: GlobalLimit, val isShapingOk: Boolean, val isDomainFileOk: Boolean)
 
+/** The bytes a uid sent and received since boot, -1 when the system has no counters for it. */
+data class UidTraffic(val sent: Long, val received: Long)
+
 /** The engine's side of ShapingProvider: the same calls from every user, the system user's included. */
 class ShapingClient(context: Context) {
     private val resolver = context.contentResolver
@@ -35,6 +38,14 @@ class ShapingClient(context: Context) {
 
     fun readState(): ShapingState? = call(ShapingProvider.METHOD_GET_STATE, null, null)
 
+    /** The counters of this user's [uids], read by the system user's process, or null when it did not answer. */
+    fun readTraffic(uids: IntArray): Map<Int, UidTraffic>? {
+        val reply = callRaw(ShapingProvider.METHOD_GET_TRAFFIC, Bundle().apply { putIntArray(ShapingProvider.KEY_UIDS, uids) }) ?: return null
+        val sent = reply.getLongArray(ShapingProvider.KEY_SENT)?.takeIf { it.size == uids.size } ?: return null
+        val received = reply.getLongArray(ShapingProvider.KEY_RECEIVED)?.takeIf { it.size == uids.size } ?: return null
+        return uids.indices.associate { uids[it] to UidTraffic(sent[it], received[it]) }
+    }
+
     /** The text of a new snapshot, or null when none came. */
     fun readSnapshot(): String? =
         runCatching {
@@ -44,16 +55,18 @@ class ShapingClient(context: Context) {
         }.getOrNull()
 
     private fun call(method: String, key: String?, value: String?): ShapingState? {
-        val extras = Bundle().apply { key?.let { putString(it, value) } }
-        val reply = runCatching { resolver.call(uri, method, null, extras) }
-            .onFailure { Log.w(TAG, "$method refused", it) }
-            .getOrNull() ?: return null
+        val reply = callRaw(method, Bundle().apply { key?.let { putString(it, value) } }) ?: return null
         return ShapingState(
             GlobalLimitCodec.decode(reply.getString(ShapingProvider.KEY_GLOBAL).orEmpty()),
             reply.getBoolean(ShapingProvider.KEY_SHAPING_OK, true),
             reply.getBoolean(ShapingProvider.KEY_DOMAINS_OK, true),
         )
     }
+
+    private fun callRaw(method: String, extras: Bundle): Bundle? =
+        runCatching { resolver.call(uri, method, null, extras) }
+            .onFailure { Log.w(TAG, "$method refused", it) }
+            .getOrNull()
 
     private companion object {
         const val TAG = "PcNetwork"
