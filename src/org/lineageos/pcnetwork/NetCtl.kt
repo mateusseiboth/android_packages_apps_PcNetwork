@@ -25,10 +25,10 @@ class NetCtl(private val dir: File = NetFiles.DIR) {
     suspend fun apply(restore: String, restore6: String, classes: String): Boolean = applyLock.withLock {
         withContext(Dispatchers.IO) {
             val version = System.currentTimeMillis().toString()
-            val isWritten = NetFiles.writeAtomic(File(dir, "rules.restore"), restore) &&
-                NetFiles.writeAtomic(File(dir, "rules6.restore"), restore6) &&
-                NetFiles.writeAtomic(File(dir, "classes.conf"), classes) &&
-                NetFiles.writeAtomic(File(dir, "version"), version)
+            val isWritten = NetFiles.writeAtomic(File(dir, "rules.restore"), restore, isForRoot = true) &&
+                NetFiles.writeAtomic(File(dir, "rules6.restore"), restore6, isForRoot = true) &&
+                NetFiles.writeAtomic(File(dir, "classes.conf"), classes, isForRoot = true) &&
+                NetFiles.writeAtomic(File(dir, "version"), version, isForRoot = true)
             isWritten && runUntilStatus(SERVICE_APPLY, File(dir, "status"), version)
         }
     }
@@ -40,9 +40,9 @@ class NetCtl(private val dir: File = NetFiles.DIR) {
     suspend fun upTunnel(conf: String, link: String): Boolean = wgLock.withLock {
         withContext(Dispatchers.IO) {
             val version = System.currentTimeMillis().toString()
-            val isWritten = NetFiles.writeAtomic(File(dir, "wg.conf"), conf) &&
-                NetFiles.writeAtomic(File(dir, "wg.link"), link) &&
-                NetFiles.writeAtomic(File(dir, "wg.version"), version)
+            val isWritten = NetFiles.writeAtomic(File(dir, "wg.conf"), conf, isForRoot = true) &&
+                NetFiles.writeAtomic(File(dir, "wg.link"), link, isForRoot = true) &&
+                NetFiles.writeAtomic(File(dir, "wg.version"), version, isForRoot = true)
             isWritten && runUntilStatus(SERVICE_WG_UP, File(dir, "wg.status"), version)
         }
     }
@@ -51,7 +51,7 @@ class NetCtl(private val dir: File = NetFiles.DIR) {
     suspend fun downTunnel(): Boolean = wgLock.withLock {
         withContext(Dispatchers.IO) {
             val version = System.currentTimeMillis().toString()
-            NetFiles.writeAtomic(File(dir, "wg.version"), version) && runUntilStatus(SERVICE_WG_DOWN, File(dir, "wg.status"), version)
+            NetFiles.writeAtomic(File(dir, "wg.version"), version, isForRoot = true) && runUntilStatus(SERVICE_WG_DOWN, File(dir, "wg.status"), version)
         }
     }
 

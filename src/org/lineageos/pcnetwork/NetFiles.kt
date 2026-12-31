@@ -1,5 +1,6 @@
 package org.lineageos.pcnetwork
 
+import android.system.Os
 import java.io.File
 
 /** The files the app shares with pc-netctl.sh (root) and with the DNS filter. */
@@ -12,11 +13,18 @@ object NetFiles {
      */
     val DNS_RULES = File("/data/misc/pc-dnsfilter/app-rules.json")
 
-    /** Temp file and rename, so a reader never sees half a file. Returns false when the folder refuses it. */
-    fun writeAtomic(target: File, text: String): Boolean =
+    /**
+     * Temp file and rename, so a reader never sees half a file. Returns false when the folder refuses it.
+     * [isForRoot]: pc-netctl.sh reads it. The script runs as root in group system without dac_override (SELinux
+     * leaves that capability to a few platform daemons), so the file must be readable by the group: 0640.
+     */
+    fun writeAtomic(target: File, text: String, isForRoot: Boolean = false): Boolean =
         runCatching {
             val temp = File(target.parentFile, target.name + ".tmp")
             temp.writeText(text)
+            if (isForRoot) Os.chmod(temp.path, ROOT_READABLE_MODE)
             temp.renameTo(target)
         }.getOrDefault(false)
+
+    private const val ROOT_READABLE_MODE = 0b110_100_000 // 0640
 }

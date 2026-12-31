@@ -8,7 +8,9 @@
 # The app cannot read /proc/net/tcp or nf_conntrack itself (SELinux forbids it to every app), and it cannot
 # run iptables or tc.
 D=/data/misc/pcnet
-MODULES=/vendor/lib/modules
+# No modprobe here: the modules the rules need (xt_*, ipt_REJECT, nf_conntrack, sch_htb, sch_fq_codel, wireguard) are
+# loaded by the kernel itself when iptables, tc and ip ask for them (request_module, run through the device's
+# pc-modprobe.sh). This script runs in a platform SELinux domain, which may not read /vendor/lib/modules.
 
 log() { /system/bin/log -t pc-netctl "$@"; }
 
@@ -18,13 +20,8 @@ publish() {
     chown root:system "$1.tmp" && chmod 0640 "$1.tmp" && mv "$1.tmp" "$1"
 }
 
-load_modules() {
-    for module in "$@"; do
-        /system/bin/modprobe -q -d $MODULES "$module" 2>/dev/null
-    done
-}
-
-# Byte counters of the connection tracking table (the snapshot's traffic columns).
+# Byte counters of the connection tracking table (the snapshot's traffic columns). The sysctl is there once
+# nf_conntrack is loaded: the rules' connmark and conntrack matches load it.
 enable_counters() {
     echo 1 > /proc/sys/net/netfilter/nf_conntrack_acct 2>/dev/null
 }
@@ -90,10 +87,9 @@ apply_queues() {
 
 apply() {
     version=$(cat $D/version 2>/dev/null)
-    load_modules nf_conntrack xt_owner xt_CONNMARK xt_connmark xt_CLASSIFY xt_hashlimit ipt_REJECT ip6t_REJECT sch_htb
-    enable_counters
     result=ok
     apply_tables || result=tables
+    enable_counters
     apply_queues || result="$result queues"
     echo "$version $result" > $D/status.tmp && publish $D/status
     log "version $version: $result"
@@ -105,7 +101,6 @@ dump_proc() {
 }
 
 snap() {
-    load_modules nf_conntrack
     enable_counters
     {
         dump_proc tcp /proc/net/tcp 4000
@@ -138,7 +133,6 @@ wg_link() {
 # Prints ok, or the step that failed.
 wg_setup() {
     /system/bin/ip link del $WG 2>/dev/null
-    load_modules wireguard
     /system/bin/ip link add $WG type wireguard || { echo link; return; }
     $WG_TOOL setconf $WG $D/wg.conf || { echo config; return; }
     wg_link || { echo address; return; }

@@ -1,11 +1,11 @@
-# pc-netctl.sh (netapply/): runs iptables-restore, iptables, tc and modprobe, and reads /proc/net/tcp and
+# pc-netctl.sh (netapply/): runs iptables-restore, iptables and tc, and reads /proc/net/tcp and
 # nf_conntrack for the network manager (PcNetwork), and brings the WireGuard tunnel up and down (ip, wg).
 type pc_netctl, domain, coredomain;
 type pc_netctl_exec, system_file_type, exec_type, file_type;
 # The rules and the snapshot the app and the script pass to each other.
 type pc_netctl_data_file, file_type, data_file_type, core_data_file_type;
 init_daemon_domain(pc_netctl)
-# The script, toybox and the network tools (iptables-restore, iptables, tc, ip, modprobe; /system_ext/bin/wg).
+# The script, toybox and the network tools (iptables-restore, iptables, tc, ip; /system_ext/bin/wg).
 allow pc_netctl { shell_exec toolbox_exec system_file }:file rx_file_perms;
 allow pc_netctl kmsg_device:chr_file w_file_perms;
 
@@ -20,11 +20,10 @@ allowxperm pc_netctl self:udp_socket ioctl { SIOCGIFINDEX SIOCGIFFLAGS SIOCSIFFL
 # iptables -w: the xtables lock (/system/etc/xtables.lock), as netd takes it.
 allow pc_netctl system_file:file lock;
 
-# The modules the rules need (sch_htb, sch_fq_codel, xt_*, wireguard) from /vendor/lib/modules.
-allow pc_netctl self:capability sys_module;
-allow pc_netctl vendor_file:dir r_dir_perms;
-allow pc_netctl vendor_file:file r_file_perms;
-allow pc_netctl vendor_file:system module_load;
+# The modules the rules need (xt_*, ipt_REJECT, nf_conntrack, sch_htb, sch_fq_codel, wireguard): the kernel loads them
+# when iptables, tc and ip ask (request_module, through the device's pc-modprobe.sh). A platform domain may not read
+# /vendor/lib/modules itself (Treble), so the script no longer runs modprobe.
+allow pc_netctl kernel:system module_request;
 
 # /proc/net (tcp, udp, nf_conntrack) for the snapshot; nf_conntrack_acct and wg0's disable_ipv6.
 r_dir_file(pc_netctl, proc_net)
@@ -33,6 +32,8 @@ allow pc_netctl proc_net:file w_file_perms;
 r_dir_file(pc_netctl, sysfs_net)
 
 # The rules and the snapshot the app and the script pass to each other.
+# The service runs as root in group system: the folder (0770 system:system) and the app's files (0640, NetFiles) are
+# reached through that group, without dac_override, which AOSP leaves to a few platform daemons. publish's chown to
+# root:system and chmod 0640 need no capability (owner, and a group it is in).
 allow pc_netctl pc_netctl_data_file:dir rw_dir_perms;
 allow pc_netctl pc_netctl_data_file:file create_file_perms;
-allow pc_netctl self:capability { dac_override dac_read_search };

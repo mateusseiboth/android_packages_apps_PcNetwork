@@ -132,7 +132,8 @@ The app cannot run iptables or tc, and SELinux forbids every app to read `/proc/
 `/proc/net/nf_conntrack`. So a small root script, `netapply/pc-netctl.sh`, runs as two oneshot init services
 (`pc_netapply`, `pc_netsnap`, `netapply/pc-netctl.rc`), started by the app with `ctl.start` (the same pattern as
 PcDisks' daemon). The app (its system user's process, `Shaper`) writes `rules.restore` (iptables),
-`rules6.restore` (ip6tables), `classes.conf` and `version` in `/data/misc/pcnet`; the script loads the modules,
+`rules6.restore` (ip6tables), `classes.conf` and `version` in `/data/misc/pcnet` (0640, read by the script through
+group system); the kernel loads the modules the rules ask for (the device's `pc-modprobe.sh`), and the script
 restores the rules, sets up the queues and writes `status` (`<version> ok`). `classes.conf` is the HTB tree, one
 line each: `root <default minor>`, then `inner|leaf <parent> <minor> <rate kbit> <ceil kbit>`, parents first; a
 leaf gets `fq_codel` under it. For the monitor
@@ -224,7 +225,7 @@ the app does not use `VpnService` (that gives a tun device, which the kernel's W
 ## SELinux
 
 Labels and rules are in `sepolicy/private` (added to `SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS` by the device tree):
-`pc_netctl` (domain of the script, enforcing: the network tools, netlink, the modules, `/proc/net` and the data folder), the script's
+`pc_netctl` (domain of the script, enforcing: the network tools, netlink, module requests, `/proc/net` and the data folder), the script's
 exec type, `pc_netctl_data_file` for `/data/misc/pcnet`, the `ctl.start` property type, and `system_app`'s access
 to them, to the DNS resolver service and the binder calls both ways. SELinux forbids apps `proc_net_tcp_udp`
 (a neverallow), which is why the root script reads it. Still open for an enforcing build: the DNS listener
