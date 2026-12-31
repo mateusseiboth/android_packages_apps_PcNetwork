@@ -47,6 +47,7 @@ class NetworkEngine(private val context: Context) {
     private val meter = RateMeter()
     private val viewers = AtomicInteger(0)
     private val applyRequests = Channel<Unit>(Channel.CONFLATED)
+    private var dnsSeq = 0L
 
     val store = RuleStore(context)
     val catalog = AppCatalog(context)
@@ -78,7 +79,6 @@ class NetworkEngine(private val context: Context) {
     fun start() {
         giveFirstRunBaseline()
         tracker.loadHistory(store.readHistory())
-        DnsListener(dns).keepRegistered(scope)
         watchPackages()
         scope.launch { runApplyLoop() }
         scope.launch { runMonitorLoop() }
@@ -205,6 +205,7 @@ class NetworkEngine(private val context: Context) {
             val isWatched = viewers.get() > 0
             if (isWatched) withContext(Dispatchers.IO) { sampleRates() }
             if (isWatched) withContext(Dispatchers.IO) { shaping.readState() }?.let(::onShapingState)
+            withContext(Dispatchers.IO) { readDns() }
             sampleFlows()
             if (ticks % HISTORY_SAVE_TICKS == 0) store.writeHistory(tracker.findHistory().reversed())
             ticks++
@@ -221,6 +222,18 @@ class NetworkEngine(private val context: Context) {
         ratesState.value = traffic.mapValues { (uid, bytes) ->
             meter.update(uid, bytes.sent.coerceAtLeast(0), bytes.received.coerceAtLeast(0), now)
         }
+    }
+
+    // Only the system user's process receives the lookups (DnsListener): this user's come from there, after the last
+    // one read. A smaller last number means that process started again, so the next read starts over.
+    private fun readDns() {
+        val batch = shaping.readDns(dnsSeq) ?: return
+        if (batch.lastSeq < dnsSeq) {
+            dnsSeq = 0L
+            return
+        }
+        batch.events.forEach { dns.record(it.uid, it.host, it.addresses, it.timeMs, it.isOk) }
+        dnsSeq = batch.lastSeq
     }
 
     private suspend fun sampleFlows() {

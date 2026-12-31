@@ -27,6 +27,8 @@ import org.lineageos.pcnetwork.core.UidRuleCodec
  *   get_traffic(uids)    the bytes each uid sent and received so far (sent, received; -1 for a uid of another
  *                        user): the system answers per uid traffic only to the system uid itself (1000), not to
  *                        the system uid of user 10 (1001000), so the person's screens read it through here
+ *   get_dns(after)       the DNS lookups of the caller's user's uids numbered after [after] (uids, hosts, addresses
+ *                        separated by spaces, times, oks) and the last number: only this process receives them
  *   openFile snapshot    a new snapshot of the socket and connection tracking tables, read only
  */
 class ShapingProvider : ContentProvider() {
@@ -47,6 +49,7 @@ class ShapingProvider : ContentProvider() {
 
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
         if (method == METHOD_GET_TRAFFIC) return readTraffic(extras)
+        if (method == METHOD_GET_DNS) return readDns(extras)
         val side = systemSide ?: return null
         val action = methods[method] ?: return null
         val caller = Binder.getCallingUid()
@@ -72,6 +75,23 @@ class ShapingProvider : ContentProvider() {
         return Bundle().apply {
             putLongArray(KEY_SENT, readBytes(uids, TrafficStats::getUidTxBytes))
             putLongArray(KEY_RECEIVED, readBytes(uids, TrafficStats::getUidRxBytes))
+        }
+    }
+
+    // Only the caller's user's uids: the lookups of other users' apps stay with them.
+    private fun readDns(extras: Bundle?): Bundle? {
+        val side = systemSide ?: return null
+        val caller = Binder.getCallingUid()
+        if (!isSystemApp(caller)) return null
+        val userId = UserHandle.getUserId(caller)
+        val batch = side.dnsFeed.readAfter(extras?.getLong(KEY_AFTER) ?: 0L) { UserHandle.getUserId(it) == userId }
+        return Bundle().apply {
+            putLong(KEY_LAST, batch.lastSeq)
+            putIntArray(KEY_UIDS, batch.events.map { it.uid }.toIntArray())
+            putStringArray(KEY_HOSTS, batch.events.map { it.host }.toTypedArray())
+            putStringArray(KEY_ADDRESSES, batch.events.map { it.addresses.joinToString(" ") }.toTypedArray())
+            putLongArray(KEY_TIMES, batch.events.map { it.timeMs }.toLongArray())
+            putBooleanArray(KEY_OKS, batch.events.map { it.isOk }.toBooleanArray())
         }
     }
 
@@ -101,6 +121,7 @@ class ShapingProvider : ContentProvider() {
         const val METHOD_SET_DOMAINS = "set_domains"
         const val METHOD_GET_STATE = "get_state"
         const val METHOD_GET_TRAFFIC = "get_traffic"
+        const val METHOD_GET_DNS = "get_dns"
         const val PATH_SNAPSHOT = "snapshot"
         const val KEY_RULES = "rules"
         const val KEY_GLOBAL = "global"
@@ -110,5 +131,11 @@ class ShapingProvider : ContentProvider() {
         const val KEY_UIDS = "uids"
         const val KEY_SENT = "sent"
         const val KEY_RECEIVED = "received"
+        const val KEY_AFTER = "after"
+        const val KEY_LAST = "last"
+        const val KEY_HOSTS = "hosts"
+        const val KEY_ADDRESSES = "addresses"
+        const val KEY_TIMES = "times"
+        const val KEY_OKS = "oks"
     }
 }

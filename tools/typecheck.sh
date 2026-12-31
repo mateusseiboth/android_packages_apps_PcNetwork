@@ -5,8 +5,8 @@
 #   tools/typecheck.sh [WORK_DIR]
 # The framework jars come from out/soong/.intermediates, or from the directory in $PCNETWORK_JARS (it holds
 # framework.jar and kotlinx_coroutines.jar, copied from a machine that built the tree).
-# framework.jar has no mainline module classes: ConnectivityManager, TrafficStats and the netd AIDL
-# interfaces come from the Java stubs in tools/stubs (same signatures as the tree's sources).
+# framework.jar has no mainline module classes: ConnectivityManager and TrafficStats
+# come from the Java stubs in tools/stubs (same signatures as the tree's sources).
 set -e
 HERE=$(cd "$(dirname "$0")/.." && pwd)
 TOP=${ANDROID_BUILD_TOP:-$(cd "$HERE/../../.." && pwd)}

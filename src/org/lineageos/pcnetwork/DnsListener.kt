@@ -1,7 +1,7 @@
 package org.lineageos.pcnetwork
 
-import android.net.IDnsResolver
-import android.net.metrics.INetdEventListener
+import android.net.IIpConnectivityMetrics
+import android.net.INetdEventCallback
 import android.os.IBinder
 import android.os.ServiceManager
 import android.util.Log
@@ -9,63 +9,40 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import org.lineageos.pcnetwork.core.DnsLog
+import org.lineageos.pcnetwork.core.DnsEvent
+import org.lineageos.pcnetwork.core.DnsFeed
 
 /**
- * Registers with the DNS resolver for its lookup events: the resolver reports every lookup with the app's
- * uid, the name and the addresses to each registered listener (ConnectivityService is another one).
+ * The DNS lookups of every app, as system_server passes them on: its NetdEventListenerService is one of the
+ * resolver's listeners and calls each callback added through IIpConnectivityMetrics. Only the system uid itself
+ * (1000, the system user's process) may add one, in one of three slots; ConnectivityService's slot has no other
+ * user. Registering with the resolver directly would mean binder calls with netd, which SELinux keeps from apps.
  */
-class DnsListener(private val log: DnsLog) : INetdEventListener.Stub() {
-    // INetdEventListener is a stable AIDL interface: its stub asks the version and hash it was built with.
-    override fun getInterfaceVersion(): Int = INetdEventListener.VERSION
-
-    override fun getInterfaceHash(): String = INetdEventListener.HASH
-
+class DnsListener(private val feed: DnsFeed) : INetdEventCallback.Stub() {
     override fun onDnsEvent(
         netId: Int,
         eventType: Int,
         returnCode: Int,
-        latencyMs: Int,
-        hostname: String,
-        ipAddresses: Array<String>,
+        hostname: String?,
+        ipAddresses: Array<String>?,
         ipAddressesCount: Int,
+        timestamp: Long,
         uid: Int,
     ) {
-        log.record(uid, hostname, ipAddresses.toList(), System.currentTimeMillis(), returnCode == 0)
+        feed.record(DnsEvent(uid, hostname.orEmpty(), ipAddresses?.toList().orEmpty(), timestamp, returnCode == 0))
     }
 
-    override fun onPrivateDnsValidationEvent(netId: Int, ipAddress: String, hostname: String, validated: Boolean) = Unit
+    override fun onNat64PrefixEvent(netId: Int, added: Boolean, prefixString: String?, prefixLength: Int) = Unit
 
-    override fun onConnectEvent(netId: Int, error: Int, latencyMs: Int, ipAddr: String, port: Int, uid: Int) = Unit
+    override fun onPrivateDnsValidationEvent(netId: Int, ipAddress: String?, hostname: String?, validated: Boolean) = Unit
 
-    override fun onWakeupEvent(
-        prefix: String,
-        uid: Int,
-        ethertype: Int,
-        ipNextHeader: Int,
-        dstHw: ByteArray,
-        srcIp: String,
-        dstIp: String,
-        srcPort: Int,
-        dstPort: Int,
-        timestampNs: Long,
-    ) = Unit
+    override fun onConnectEvent(ipAddr: String?, port: Int, timestamp: Long, uid: Int) = Unit
 
-    override fun onTcpSocketStatsEvent(
-        networkIds: IntArray,
-        sentPackets: IntArray,
-        lostPackets: IntArray,
-        rttUs: IntArray,
-        sentAckDiffMs: IntArray,
-    ) = Unit
-
-    override fun onNat64PrefixEvent(netId: Int, added: Boolean, prefixString: String, prefixLength: Int) = Unit
-
-    /** Tries until the resolver is up, and again whenever it dies (the resolver restarts with netd). */
+    /** Tries until the metrics service is up, and again if it goes away. */
     fun keepRegistered(scope: CoroutineScope) {
         scope.launch {
             while (isActive) {
-                val binder = findResolver()
+                val binder = findMetrics()
                 val isRegistered = binder != null && register(binder)
                 if (isRegistered) waitForDeath(binder!!)
                 delay(RETRY_MS)
@@ -73,12 +50,15 @@ class DnsListener(private val log: DnsLog) : INetdEventListener.Stub() {
         }
     }
 
-    private fun findResolver(): IBinder? = runCatching { ServiceManager.getService("dnsresolver") }.getOrNull()
+    private fun findMetrics(): IBinder? = runCatching { ServiceManager.getService(METRICS_SERVICE) }.getOrNull()
 
     private fun register(binder: IBinder): Boolean =
-        runCatching { IDnsResolver.Stub.asInterface(binder).registerEventListener(this) }
+        runCatching {
+            IIpConnectivityMetrics.Stub.asInterface(binder)
+                .addNetdEventCallback(INetdEventCallback.CALLBACK_CALLER_CONNECTIVITY_SERVICE, this)
+        }
             .onFailure { Log.w(TAG, "DNS listener not registered", it) }
-            .isSuccess
+            .getOrDefault(false)
 
     private suspend fun waitForDeath(binder: IBinder) {
         while (binder.isBinderAlive) delay(RETRY_MS)
@@ -86,6 +66,7 @@ class DnsListener(private val log: DnsLog) : INetdEventListener.Stub() {
 
     private companion object {
         const val TAG = "PcNetwork"
+        const val METRICS_SERVICE = "connmetrics"
         const val RETRY_MS = 5000L
     }
 }

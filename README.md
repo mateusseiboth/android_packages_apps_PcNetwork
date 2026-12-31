@@ -144,11 +144,15 @@ it writes `snapshot` (the four socket tables and the connection tracking table).
 - **Who and how much**: the socket tables give the uid of each socket; the connection tracking table (counters on:
   `nf_conntrack_acct=1`, set by the script) gives the bytes each way. They are joined by protocol and local port.
   Without conntrack the connected sockets are listed without byte counts.
-- **Which domain**: `DnsListener` registers an `INetdEventListener` with the DNS resolver
-  (`IDnsResolver.registerEventListener`; the resolver keeps a set of listeners and reports every lookup with the
-  app's uid, the name and the addresses, so this does not fight `ConnectivityService`'s listener). A connection
-  to an address shows the name the same app got that address for. Apps that resolve names themselves (DNS over
-  HTTPS inside the app) show the address only.
+- **Which domain**: the system user's process (`DnsListener`) adds an `INetdEventCallback` to system_server's
+  `NetdEventListenerService` (`IIpConnectivityMetrics.addNetdEventCallback`, the `connmetrics` service), which is
+  one of the DNS resolver's listeners and passes on every lookup with the app's uid, the name and the addresses.
+  Only uid 1000 itself may add one, in one of three slots; ConnectivityService's slot has no other user (device
+  policy's network logging and the network watchlist keep theirs). The resolver's own listener interface would mean
+  binder calls with netd, which SELinux keeps from apps. The lookups are kept in a numbered list (`core/DnsFeed.kt`)
+  and each user's engine reads its own users' (`get_dns`) before each reading of the connections. A connection to
+  an address shows the name the same app got that address for. Apps that resolve names themselves (DNS over HTTPS
+  inside the app) show the address only.
 - **Rates**: `TrafficStats` per uid, read every 2.5 s while a screen is open. `NetworkStatsService.getUidStats`
   answers other uids only to uid 1000 exactly, so the system user's process reads them (`get_traffic`) for the
   screens of every user: the person's process runs as 1001000 (user 10) and got -1 for every app, which left the

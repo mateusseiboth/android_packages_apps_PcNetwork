@@ -5,8 +5,5 @@ set_prop(system_app, ctl_pc_netctl_prop)
 allow system_app pc_netctl_data_file:dir create_dir_perms;
 allow system_app pc_netctl_data_file:file create_file_perms;
 
-# TODO enforcing: IDnsResolver.registerEventListener and the resolver's calls back into our
-#   INetdEventListener need system_app to find dnsresolver_service and to exchange binder calls with netd,
-#   which AOSP's neverallows in netd.te forbid to apps. It works today only because the device is permissive;
-#   for enforcing, the listener has to move into a domain those rules allow (or the lookups come from
-#   another source).
+# The DNS lookups come from system_server (connmetrics, an app_api_service every app may find, and system_server's
+# binder calls into apps), not from netd's resolver, whose binder AOSP keeps from apps (netd.te): no rule here.

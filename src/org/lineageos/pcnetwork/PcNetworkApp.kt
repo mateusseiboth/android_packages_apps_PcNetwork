@@ -2,17 +2,26 @@ package org.lineageos.pcnetwork
 
 import android.app.Application
 import android.os.Process
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import org.lineageos.pcnetwork.core.DnsFeed
 import org.lineageos.pcnetwork.vpn.TunnelController
 
 /**
- * What only the system user's process runs: the shaper, the writer of the DNS filter's rules file and the WireGuard
- * tunnels. That process is alive from boot and allowed into /data/misc/pcnet and /data/misc/pc-dnsfilter.
+ * What only the system user's process runs: the shaper, the writer of the DNS filter's rules file, the WireGuard
+ * tunnels and the DNS lookups of every user (only uid 1000 may receive them, DnsListener). That process is alive from
+ * boot and allowed into /data/misc/pcnet and /data/misc/pc-dnsfilter.
  */
 class SystemSide(val shaper: Shaper, val dnsRules: DnsRuleWriter, val tunnels: TunnelController) {
+    val dnsFeed = DnsFeed()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     fun start() {
         shaper.start()
         dnsRules.start()
         tunnels.start()
+        DnsListener(dnsFeed).keepRegistered(scope)
     }
 }
 

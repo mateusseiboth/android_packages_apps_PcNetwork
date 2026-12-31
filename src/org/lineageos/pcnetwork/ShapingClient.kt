@@ -6,6 +6,8 @@ import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import org.lineageos.pcnetwork.core.AppRule
+import org.lineageos.pcnetwork.core.DnsBatch
+import org.lineageos.pcnetwork.core.DnsEvent
 import org.lineageos.pcnetwork.core.GlobalLimit
 import org.lineageos.pcnetwork.core.GlobalLimitCodec
 import org.lineageos.pcnetwork.core.UidDomainRule
@@ -44,6 +46,20 @@ class ShapingClient(context: Context) {
         val sent = reply.getLongArray(ShapingProvider.KEY_SENT)?.takeIf { it.size == uids.size } ?: return null
         val received = reply.getLongArray(ShapingProvider.KEY_RECEIVED)?.takeIf { it.size == uids.size } ?: return null
         return uids.indices.associate { uids[it] to UidTraffic(sent[it], received[it]) }
+    }
+
+    /** This user's DNS lookups after [afterSeq], received by the system user's process, or null when it did not answer. */
+    fun readDns(afterSeq: Long): DnsBatch? {
+        val reply = callRaw(ShapingProvider.METHOD_GET_DNS, Bundle().apply { putLong(ShapingProvider.KEY_AFTER, afterSeq) }) ?: return null
+        val uids = reply.getIntArray(ShapingProvider.KEY_UIDS) ?: return null
+        val hosts = reply.getStringArray(ShapingProvider.KEY_HOSTS)?.takeIf { it.size == uids.size } ?: return null
+        val addresses = reply.getStringArray(ShapingProvider.KEY_ADDRESSES)?.takeIf { it.size == uids.size } ?: return null
+        val times = reply.getLongArray(ShapingProvider.KEY_TIMES)?.takeIf { it.size == uids.size } ?: return null
+        val oks = reply.getBooleanArray(ShapingProvider.KEY_OKS)?.takeIf { it.size == uids.size } ?: return null
+        val events = uids.indices.map { i ->
+            DnsEvent(uids[i], hosts[i].orEmpty(), addresses[i].orEmpty().split(' ').filter { it.isNotEmpty() }, times[i], oks[i])
+        }
+        return DnsBatch(events, reply.getLong(ShapingProvider.KEY_LAST))
     }
 
     /** The text of a new snapshot, or null when none came. */
