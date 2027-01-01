@@ -47,3 +47,6 @@ allowxperm pc_netctl self:netlink_route_socket nlmsg {
   RTM_NEWQDISC RTM_DELQDISC RTM_GETQDISC RTM_NEWTCLASS RTM_DELTCLASS RTM_GETTCLASS
   RTM_NEWTFILTER RTM_DELTFILTER RTM_GETTFILTER
 };
+# ip asks the kernel to load a module for a device name it does not know (dev_load: "ip link del wg0" before the
+# tunnel exists); the wireguard module itself loads through request_module. Refused and not needed: not logged.
+dontaudit pc_netctl self:global_capability_class_set sys_module;
