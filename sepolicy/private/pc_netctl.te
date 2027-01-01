@@ -37,3 +37,13 @@ r_dir_file(pc_netctl, sysfs_net)
 # root:system and chmod 0640 need no capability (owner, and a group it is in).
 allow pc_netctl pc_netctl_data_file:dir rw_dir_perms;
 allow pc_netctl pc_netctl_data_file:file create_file_perms;
+
+# The netlink route messages ip and tc send (pc-netctl.sh: the WireGuard interface, its addresses and routes, the
+# per-app rules and the shaping queues). With the netlink_xperm capability each message type is checked: refused,
+# "ip link add wg0 type wireguard" failed and no tunnel could start.
+allowxperm pc_netctl self:netlink_route_socket nlmsg {
+  RTM_NEWLINK RTM_DELLINK RTM_GETLINK RTM_SETLINK RTM_NEWADDR RTM_DELADDR RTM_GETADDR
+  RTM_NEWROUTE RTM_DELROUTE RTM_GETROUTE RTM_NEWRULE RTM_DELRULE RTM_GETRULE
+  RTM_NEWQDISC RTM_DELQDISC RTM_GETQDISC RTM_NEWTCLASS RTM_DELTCLASS RTM_GETTCLASS
+  RTM_NEWTFILTER RTM_DELTFILTER RTM_GETTFILTER
+};
