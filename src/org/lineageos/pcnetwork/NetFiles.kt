@@ -14,6 +14,13 @@ object NetFiles {
     val DNS_RULES = File("/data/misc/pc-dnsfilter/app-rules.json")
 
     /**
+     * The person's host names, a hosts file (the stock localhost lines, then one line per name), read by the ad
+     * blocker, which binds it over /system/etc/hosts. Written only by the system user's process (HostNameWriter);
+     * absent when the list is empty.
+     */
+    val HOST_NAMES = File("/data/misc/pc-dnsfilter/host-names")
+
+    /**
      * Temp file and rename, so a reader never sees half a file. Returns false when the folder refuses it.
      * [isForRoot]: pc-netctl.sh reads it. The script runs as root in group system without dac_override (SELinux
      * leaves that capability to a few platform daemons), so the file must be readable by the group: 0640.

@@ -37,6 +37,10 @@ object HostNames {
         HostNameProblem.DUPLICATE to { entry in others },
     ).firstOrNull { (_, isProblem) -> isProblem() }?.first
 
+    /** The entries that can be saved, in order; of two equal ones the first stays. */
+    fun keepValid(entries: List<HostName>): List<HostName> =
+        entries.fold(emptyList()) { kept, entry -> if (findProblem(entry, kept) == null) kept + entry else kept }
+
     // Eight groups of up to four hex digits, one "::" for a run of zero groups, and an IPv4 address in place of
     // the last two. No zone ("%eth0"): the hosts file has no use for it.
     private fun isIpv6(text: String): Boolean {

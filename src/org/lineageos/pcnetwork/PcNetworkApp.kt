@@ -9,17 +9,18 @@ import org.lineageos.pcnetwork.core.DnsFeed
 import org.lineageos.pcnetwork.vpn.TunnelController
 
 /**
- * What only the system user's process runs: the shaper, the writer of the DNS filter's rules file, the WireGuard
- * tunnels and the DNS lookups of every user (only uid 1000 may receive them, DnsListener). That process is alive from
- * boot and allowed into /data/misc/pcnet and /data/misc/pc-dnsfilter.
+ * What only the system user's process runs: the shaper, the writers of the DNS filter's rules file and of the host
+ * names file, the WireGuard tunnels and the DNS lookups of every user (only uid 1000 may receive them, DnsListener).
+ * That process is alive from boot and allowed into /data/misc/pcnet and /data/misc/pc-dnsfilter.
  */
-class SystemSide(val shaper: Shaper, val dnsRules: DnsRuleWriter, val tunnels: TunnelController) {
+class SystemSide(val shaper: Shaper, val dnsRules: DnsRuleWriter, val hostNames: HostNameWriter, val tunnels: TunnelController) {
     val dnsFeed = DnsFeed()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     fun start() {
         shaper.start()
         dnsRules.start()
+        hostNames.start()
         tunnels.start()
         DnsListener(dnsFeed).keepRegistered(scope)
     }
@@ -40,7 +41,7 @@ class PcNetworkApp : Application() {
     override fun onCreate() {
         super.onCreate()
         systemSide = Process.myUserHandle().takeIf { it.isSystem }
-            ?.let { SystemSide(Shaper(this), DnsRuleWriter(this), TunnelController(this, NetCtl())) }
+            ?.let { SystemSide(Shaper(this), DnsRuleWriter(this), HostNameWriter(this), TunnelController(this, NetCtl())) }
             ?.also(SystemSide::start)
         engine = NetworkEngine(this).also(NetworkEngine::start)
     }

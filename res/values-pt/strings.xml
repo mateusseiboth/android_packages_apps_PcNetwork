@@ -172,4 +172,24 @@
     <string name="vpn_camera_permission">Permita a câmera para ler o código.</string>
     <string name="vpn_camera_allow">Permitir</string>
     <string name="vpn_camera_failed">A câmera não abriu. Escolha uma imagem.</string>
+
+    <!-- Host names page -->
+    <string name="tab_hosts">Nomes de host</string>
+    <string name="hosts_subtitle">Aponte um nome para um endereço da sua rede.</string>
+    <string name="host_new">Novo nome</string>
+    <string name="host_edit_title">Editar nome</string>
+    <string name="section_hosts">Nomes salvos</string>
+    <string name="host_name_label">Nome, como nas.casa</string>
+    <string name="host_address_label">Endereço, IPv4 ou IPv6</string>
+    <string name="host_add">Adicionar</string>
+    <string name="host_save">Salvar</string>
+    <string name="host_cancel">Cancelar</string>
+    <string name="host_edit">Editar</string>
+    <string name="host_remove">Remover</string>
+    <string name="host_none">Nenhum nome de host. Os nomes são resolvidos como sempre.</string>
+    <string name="host_name_invalid">Nome inválido. Use um nome como nas.casa.</string>
+    <string name="host_name_reserved">Este nome é do sistema. Escolha outro.</string>
+    <string name="host_name_duplicate">Este nome já aponta para este endereço.</string>
+    <string name="host_address_invalid">Endereço inválido. Use um como 192.168.0.10 ou fd00::10.</string>
+    <string name="host_save_failed">Não foi possível salvar os nomes de host. Tente de novo.</string>
 </resources>

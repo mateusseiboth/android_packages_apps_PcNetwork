@@ -181,4 +181,24 @@
     <string name="vpn_camera_permission">Allow the camera to scan the code.</string>
     <string name="vpn_camera_allow">Allow</string>
     <string name="vpn_camera_failed">The camera could not open. Choose an image instead.</string>
+
+    <!-- Host names page -->
+    <string name="tab_hosts">Host names</string>
+    <string name="hosts_subtitle">Point a name to an address on your network.</string>
+    <string name="host_new">New name</string>
+    <string name="host_edit_title">Edit name</string>
+    <string name="section_hosts">Saved names</string>
+    <string name="host_name_label">Name, like nas.home</string>
+    <string name="host_address_label">Address, IPv4 or IPv6</string>
+    <string name="host_add">Add</string>
+    <string name="host_save">Save</string>
+    <string name="host_cancel">Cancel</string>
+    <string name="host_edit">Edit</string>
+    <string name="host_remove">Remove</string>
+    <string name="host_none">No host names. Names resolve as usual.</string>
+    <string name="host_name_invalid">Not a valid name. Use a name like nas.home.</string>
+    <string name="host_name_reserved">This name belongs to the system. Choose another.</string>
+    <string name="host_name_duplicate">This name already points to this address.</string>
+    <string name="host_address_invalid">Not a valid address. Use one like 192.168.0.10 or fd00::10.</string>
+    <string name="host_save_failed">Could not save the host names. Try again.</string>
 </resources>

@@ -181,4 +181,24 @@
     <string name="vpn_camera_permission">اسمح للكاميرا بمسح الرمز.</string>
     <string name="vpn_camera_allow">سماح</string>
     <string name="vpn_camera_failed">تعذّر فتح الكاميرا. اختر صورة بدلاً من ذلك.</string>
+
+    <!-- Host names page -->
+    <string name="tab_hosts">أسماء المضيفين</string>
+    <string name="hosts_subtitle">وجّه اسماً إلى عنوان على شبكتك.</string>
+    <string name="host_new">اسم جديد</string>
+    <string name="host_edit_title">تعديل الاسم</string>
+    <string name="section_hosts">الأسماء المحفوظة</string>
+    <string name="host_name_label">الاسم، مثل nas.home</string>
+    <string name="host_address_label">العنوان، IPv4 أو IPv6</string>
+    <string name="host_add">إضافة</string>
+    <string name="host_save">حفظ</string>
+    <string name="host_cancel">إلغاء</string>
+    <string name="host_edit">تعديل</string>
+    <string name="host_remove">إزالة</string>
+    <string name="host_none">لا توجد أسماء مضيفين. تُحل الأسماء كالمعتاد.</string>
+    <string name="host_name_invalid">اسم غير صالح. استخدم اسماً مثل nas.home.</string>
+    <string name="host_name_reserved">هذا الاسم خاص بالنظام. اختر اسماً آخر.</string>
+    <string name="host_name_duplicate">هذا الاسم يشير بالفعل إلى هذا العنوان.</string>
+    <string name="host_address_invalid">عنوان غير صالح. استخدم عنواناً مثل 192.168.0.10 أو fd00::10.</string>
+    <string name="host_save_failed">تعذّر حفظ أسماء المضيفين. حاول مرة أخرى.</string>
 </resources>

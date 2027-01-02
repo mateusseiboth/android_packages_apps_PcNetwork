@@ -13,17 +13,19 @@ import android.os.UserHandle
 import java.io.FileNotFoundException
 import kotlinx.coroutines.runBlocking
 import org.lineageos.pcnetwork.core.GlobalLimitCodec
+import org.lineageos.pcnetwork.core.HostsFile
 import org.lineageos.pcnetwork.core.UidDomainRuleCodec
 import org.lineageos.pcnetwork.core.UidRuleCodec
 
 /**
- * The system side (shaper and DNS rules writer) of the system user for the engine of every user (singleUser:
+ * The system side (shaper, DNS rules and host names writers) of the system user for the engine of every user (singleUser:
  * with a headless system user the person is user 10 or later and calls as that user's system uid). Only the
  * system app id may call it.
  *   set_rules(rules)     the caller's user's rules by uid (UidRuleCodec)
  *   set_global(global)   the limit of the whole device (GlobalLimitCodec)
  *   set_domains(domains) the caller's user's domain rules by uid, -1 for every app (UidDomainRuleCodec)
- *   get_state            answers like the others: global, shaping_ok, domains_ok
+ *   set_hosts(host_names) the host names of the whole device, a hosts file (HostsFile); any user may set them
+ *   get_state            answers like the others: global, shaping_ok, domains_ok, host_names, host_names_ok
  *   get_traffic(uids)    the bytes each uid sent and received so far (sent, received; -1 for a uid of another
  *                        user): the system answers per uid traffic only to the system uid itself (1000), not to
  *                        the system uid of user 10 (1001000), so the person's screens read it through here
@@ -43,6 +45,9 @@ class ShapingProvider : ContentProvider() {
         },
         METHOD_SET_DOMAINS to { side, userId, extras ->
             side.dnsRules.setUserRules(userId, UidDomainRuleCodec.decode(extras?.getString(KEY_DOMAINS).orEmpty()))
+        },
+        METHOD_SET_HOSTS to { side, _, extras ->
+            side.hostNames.setEntries(HostsFile.parse(extras?.getString(KEY_HOST_NAMES).orEmpty()))
         },
         METHOD_GET_STATE to { _, _, _ -> },
     )
@@ -105,6 +110,8 @@ class ShapingProvider : ContentProvider() {
         putString(KEY_GLOBAL, GlobalLimitCodec.encode(side.shaper.global.value))
         putBoolean(KEY_SHAPING_OK, side.shaper.isShapingOk.value)
         putBoolean(KEY_DOMAINS_OK, side.dnsRules.isFileOk.value)
+        putString(KEY_HOST_NAMES, HostsFile.build(side.hostNames.entries.value))
+        putBoolean(KEY_HOST_NAMES_OK, side.hostNames.isFileOk.value)
     }
 
     override fun onCreate() = true
@@ -119,6 +126,7 @@ class ShapingProvider : ContentProvider() {
         const val METHOD_SET_RULES = "set_rules"
         const val METHOD_SET_GLOBAL = "set_global"
         const val METHOD_SET_DOMAINS = "set_domains"
+        const val METHOD_SET_HOSTS = "set_hosts"
         const val METHOD_GET_STATE = "get_state"
         const val METHOD_GET_TRAFFIC = "get_traffic"
         const val METHOD_GET_DNS = "get_dns"
@@ -128,6 +136,8 @@ class ShapingProvider : ContentProvider() {
         const val KEY_DOMAINS = "domains"
         const val KEY_SHAPING_OK = "shaping_ok"
         const val KEY_DOMAINS_OK = "domains_ok"
+        const val KEY_HOST_NAMES = "host_names"
+        const val KEY_HOST_NAMES_OK = "host_names_ok"
         const val KEY_UIDS = "uids"
         const val KEY_SENT = "sent"
         const val KEY_RECEIVED = "received"
