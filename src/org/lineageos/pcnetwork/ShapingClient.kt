@@ -8,15 +8,23 @@ import android.util.Log
 import org.lineageos.pcnetwork.core.AppRule
 import org.lineageos.pcnetwork.core.GlobalLimit
 import org.lineageos.pcnetwork.core.GlobalLimitCodec
+import org.lineageos.pcnetwork.core.HostName
+import org.lineageos.pcnetwork.core.HostsFile
 import org.lineageos.pcnetwork.core.UidDomainRule
 import org.lineageos.pcnetwork.core.UidDomainRuleCodec
 import org.lineageos.pcnetwork.core.UidRuleCodec
 
 /**
- * What the system side of the system user answered: the global limit, whether the last apply worked and
- * whether the DNS filter's rules file was written.
+ * What the system side of the system user answered: the global limit, whether the last apply worked, whether
+ * the DNS filter's rules file was written, and the device's host names and whether their file was written.
  */
-data class ShapingState(val global: GlobalLimit, val isShapingOk: Boolean, val isDomainFileOk: Boolean)
+data class ShapingState(
+    val global: GlobalLimit,
+    val isShapingOk: Boolean,
+    val isDomainFileOk: Boolean,
+    val hostNames: List<HostName>,
+    val isHostFileOk: Boolean,
+)
 
 /** The bytes a uid sent and received since boot, -1 when the system has no counters for it. */
 data class UidTraffic(val sent: Long, val received: Long)
@@ -35,6 +43,10 @@ class ShapingClient(context: Context) {
     /** This user's domain rules: uid -1 for every app, otherwise a uid of this user. */
     fun setDomainRules(rules: Collection<UidDomainRule>): ShapingState? =
         call(ShapingProvider.METHOD_SET_DOMAINS, ShapingProvider.KEY_DOMAINS, UidDomainRuleCodec.encode(rules))
+
+    /** The host names of the whole device, replacing the ones saved. */
+    fun setHostNames(entries: List<HostName>): ShapingState? =
+        call(ShapingProvider.METHOD_SET_HOSTS, ShapingProvider.KEY_HOST_NAMES, HostsFile.build(entries))
 
     fun readState(): ShapingState? = call(ShapingProvider.METHOD_GET_STATE, null, null)
 
@@ -60,6 +72,8 @@ class ShapingClient(context: Context) {
             GlobalLimitCodec.decode(reply.getString(ShapingProvider.KEY_GLOBAL).orEmpty()),
             reply.getBoolean(ShapingProvider.KEY_SHAPING_OK, true),
             reply.getBoolean(ShapingProvider.KEY_DOMAINS_OK, true),
+            HostsFile.parse(reply.getString(ShapingProvider.KEY_HOST_NAMES).orEmpty()),
+            reply.getBoolean(ShapingProvider.KEY_HOST_NAMES_OK, true),
         )
     }
 

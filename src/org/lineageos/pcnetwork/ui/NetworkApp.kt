@@ -13,12 +13,14 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Timeline
 import androidx.compose.material.icons.outlined.Tune
@@ -47,6 +49,7 @@ private val PAGES = listOf(
     PageSpec(R.string.tab_activity, Icons.Outlined.Timeline, Icons.Filled.Timeline) { engine, _ -> ActivityPage(engine) },
     PageSpec(R.string.tab_defaults, Icons.Outlined.Tune, Icons.Filled.Tune) { engine, _ -> DefaultsPage(engine) },
     PageSpec(R.string.tab_device, Icons.Outlined.Speed, Icons.Filled.Speed) { engine, _ -> DeviceLimitPage(engine) },
+    PageSpec(R.string.tab_hosts, Icons.Outlined.Dns, Icons.Filled.Dns) { engine, _ -> HostNamesPage(engine) },
     PageSpec(R.string.tab_vpn, Icons.Outlined.VpnKey, Icons.Filled.VpnKey) { engine, _ -> VpnPage(engine) },
 )
 

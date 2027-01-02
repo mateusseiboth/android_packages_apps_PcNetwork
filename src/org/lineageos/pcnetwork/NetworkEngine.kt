@@ -25,6 +25,7 @@ import org.lineageos.pcnetwork.core.Flow
 import org.lineageos.pcnetwork.core.FlowJoiner
 import org.lineageos.pcnetwork.core.FlowTracker
 import org.lineageos.pcnetwork.core.GlobalLimit
+import org.lineageos.pcnetwork.core.HostName
 import org.lineageos.pcnetwork.core.NetBlock
 import org.lineageos.pcnetwork.core.RateMeter
 import org.lineageos.pcnetwork.core.SnapshotParser
@@ -32,7 +33,7 @@ import org.lineageos.pcnetwork.core.UidDomainRule
 import org.lineageos.pcnetwork.vpn.TunnelBoard
 
 /** What the last apply achieved, for the screens to say. */
-data class EngineStatus(val isShapingOk: Boolean = true, val isDomainFileOk: Boolean = true)
+data class EngineStatus(val isShapingOk: Boolean = true, val isDomainFileOk: Boolean = true, val isHostFileOk: Boolean = true)
 
 /**
  * The manager's brain in each user's process (the system user's is alive from boot, PcNetworkApp). It writes
@@ -63,6 +64,7 @@ class NetworkEngine(private val context: Context) {
     private val lookupsState = MutableStateFlow<List<DnsQuery>>(emptyList())
     private val statusState = MutableStateFlow(EngineStatus())
     private val globalState = MutableStateFlow(GlobalLimit())
+    private val hostNamesState = MutableStateFlow<List<HostName>>(emptyList())
 
     /** The system's restrictions per uid (they also change from Settings > App info). */
     val blocks: StateFlow<Map<Int, Set<NetBlock>>> = blocksState
@@ -74,6 +76,9 @@ class NetworkEngine(private val context: Context) {
 
     /** The speed limit of the whole device, as the shaper of the system user keeps it. */
     val global: StateFlow<GlobalLimit> = globalState
+
+    /** The host names of the whole device (name to address), as the system user's process keeps them. */
+    val hostNames: StateFlow<List<HostName>> = hostNamesState
 
     fun start() {
         giveFirstRunBaseline()
@@ -105,6 +110,11 @@ class NetworkEngine(private val context: Context) {
     }
 
     fun setDefaults(rule: AppRule) = store.setDefaults(rule)
+
+    fun saveHostNames(entries: List<HostName>) {
+        hostNamesState.value = entries
+        scope.launch(Dispatchers.IO) { shaping.setHostNames(entries)?.let(::onShapingState) }
+    }
 
     fun blockDomain(rule: DomainRule) {
         store.addDomain(rule)
@@ -179,13 +189,13 @@ class NetworkEngine(private val context: Context) {
 
     private fun applyOnce() {
         val state = shaping.setRules(buildRulesByUid())?.let { shaping.setDomainRules(buildDomainRules()) }
-        state?.let(::onShapingState)
-        statusState.value = EngineStatus(state?.isShapingOk ?: false, state?.isDomainFileOk ?: false)
+        state?.let(::onShapingState) ?: run { statusState.value = EngineStatus(false, false, statusState.value.isHostFileOk) }
     }
 
     private fun onShapingState(state: ShapingState) {
         globalState.value = state.global
-        statusState.value = EngineStatus(state.isShapingOk, state.isDomainFileOk)
+        hostNamesState.value = state.hostNames
+        statusState.value = EngineStatus(state.isShapingOk, state.isDomainFileOk, state.isHostFileOk)
     }
 
     private fun buildRulesByUid(): Map<Int, AppRule> =

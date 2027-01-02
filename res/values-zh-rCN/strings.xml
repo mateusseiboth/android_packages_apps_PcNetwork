@@ -101,4 +101,24 @@
     <string name="group_media">媒体和下载</string>
     <string name="group_contacts">联系人存储</string>
     <string name="group_shell">Shell</string>
+
+    <!-- Host names page -->
+    <string name="tab_hosts">主机名</string>
+    <string name="hosts_subtitle">将名称指向你网络中的地址。</string>
+    <string name="host_new">新名称</string>
+    <string name="host_edit_title">编辑名称</string>
+    <string name="section_hosts">已保存的名称</string>
+    <string name="host_name_label">名称，例如 nas.home</string>
+    <string name="host_address_label">地址，IPv4 或 IPv6</string>
+    <string name="host_add">添加</string>
+    <string name="host_save">保存</string>
+    <string name="host_cancel">取消</string>
+    <string name="host_edit">编辑</string>
+    <string name="host_remove">删除</string>
+    <string name="host_none">没有主机名。名称照常解析。</string>
+    <string name="host_name_invalid">不是有效的名称，请使用类似 nas.home 的名称。</string>
+    <string name="host_name_reserved">此名称由系统使用，请换一个。</string>
+    <string name="host_name_duplicate">此名称已指向该地址。</string>
+    <string name="host_address_invalid">不是有效的地址，请使用类似 192.168.0.10 或 fd00::10 的地址。</string>
+    <string name="host_save_failed">无法保存主机名，请重试。</string>
 </resources>

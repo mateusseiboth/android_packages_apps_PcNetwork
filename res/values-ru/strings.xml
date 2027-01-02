@@ -181,4 +181,24 @@
     <string name="vpn_camera_permission">Разрешите камере сканировать код.</string>
     <string name="vpn_camera_allow">Разрешить</string>
     <string name="vpn_camera_failed">Не удалось открыть камеру. Выберите изображение.</string>
+
+    <!-- Host names page -->
+    <string name="tab_hosts">Имена хостов</string>
+    <string name="hosts_subtitle">Свяжите имя с адресом в вашей сети.</string>
+    <string name="host_new">Новое имя</string>
+    <string name="host_edit_title">Изменить имя</string>
+    <string name="section_hosts">Сохранённые имена</string>
+    <string name="host_name_label">Имя, например nas.home</string>
+    <string name="host_address_label">Адрес, IPv4 или IPv6</string>
+    <string name="host_add">Добавить</string>
+    <string name="host_save">Сохранить</string>
+    <string name="host_cancel">Отмена</string>
+    <string name="host_edit">Изменить</string>
+    <string name="host_remove">Удалить</string>
+    <string name="host_none">Нет имён хостов. Имена разрешаются как обычно.</string>
+    <string name="host_name_invalid">Недопустимое имя. Используйте имя вида nas.home.</string>
+    <string name="host_name_reserved">Это имя занято системой. Выберите другое.</string>
+    <string name="host_name_duplicate">Это имя уже указывает на этот адрес.</string>
+    <string name="host_address_invalid">Недопустимый адрес. Используйте адрес вида 192.168.0.10 или fd00::10.</string>
+    <string name="host_save_failed">Не удалось сохранить имена хостов. Попробуйте ещё раз.</string>
 </resources>

@@ -39,6 +39,12 @@ colors follow the system's wallpaper palette, light or dark.
   side by side. Apps already installed when the manager first ran keep what they have.
 - **Device limit**: one download and upload limit (KB/s) for all the traffic of the device, with a switch. Saving
   values turns it on; turning it off keeps them. An app's own limit still applies when it is lower.
+- **Host names**: names that answer with an address the person types, like lines of `/etc/hosts` (a server on the
+  network with a certificate for `nas.home`: the name must reach its LAN address). A form with the name and the
+  address (IPv4 or IPv6) adds one, or saves the one picked from the list for editing; each row has *Edit* and
+  *Remove*. The name and the address are checked before saving (letters, digits and hyphens per label; a real
+  address), `localhost` and `ip6-localhost` stay the system's, and the same name and address twice is refused. Off
+  by default: with no names the system's own hosts file is used.
 - **VPN**: WireGuard tunnels, with no app to install. *Scan QR code* (the camera, or *Choose an image* for a
   screenshot of the code), *Import file* (a `.conf`) or *Add tunnel* open the editor: this computer's name, private key
   (*Generate*, with its public key to copy for the server), addresses, DNS, listen port and MTU; the apps (all, only
@@ -157,8 +163,8 @@ it writes `snapshot` (the four socket tables and the connection tracking table).
 
 ### Domain blocking
 
-DNS filtering belongs to the ad blocker's component, so the manager does not touch the resolver or the hosts
-file. The system user's process (`DnsRuleWriter`, see Users) writes `/data/misc/pc-dnsfilter/app-rules.json`
+DNS filtering belongs to the ad blocker's component, so the manager does not touch the resolver, and only the ad
+blocker binds the hosts file (host names reach it the same way, see Host names). The system user's process (`DnsRuleWriter`, see Users) writes `/data/misc/pc-dnsfilter/app-rules.json`
 (temp file and rename) with the rules of every user merged; the ad blocker (PcAdBlock, system user) watches the
 directory and rebuilds its hosts file 2 s after the file changes:
 
@@ -172,6 +178,21 @@ hosts file, which cannot tell which app asked, and ignores any uid but -1, so th
 every app and today every `uid` is -1. A rule for every app from any user applies to the whole device (one hosts
 file). The rules are also kept in each user's own files (`domains.tsv`), so they survive when the filter is not
 there. If the system user's process refuses them or cannot write the file, the screen says so.
+
+### Host names
+
+The system resolver (DnsResolver in netd) reads `/system/etc/hosts` before any DNS server, on every lookup:
+`explore_fqdn` calls `files_getaddrinfo`, which opens `_PATH_HOSTS` anew each time (`getaddrinfo.cpp`), and its
+answers are not cached. So a new hosts file counts from the next lookup, with no reboot and with Private DNS on.
+`/system` is read only, and the ad blocker already binds its own file over `/system/etc/hosts`; two binds on one
+file would take each other off. So the ad blocker stays the only one that binds: the system user's process
+(`HostNameWriter`) writes `/data/misc/pc-dnsfilter/host-names` (the stock localhost lines, then `address<TAB>name`
+per entry; temp file and rename; removed when the list is empty), and PcAdBlock, which watches the folder, puts
+those lines at the top of the hosts file it builds and binds, with ad blocking on (the names are also allowed, so a
+block list cannot shadow them) or off (the file is then only those lines). The list is for the whole device: every
+user's screens set it through `ShapingProvider` (`set_hosts` with `host_names`, a hosts file; `get_state` answers it back), and the
+system user's process keeps its own copy (`files/host-names`) to write the shared file again if it goes missing.
+The checks live in `core/HostNames.kt`; the system side checks again what it is given.
 
 ### New apps
 
@@ -243,7 +264,8 @@ CameraX; both WireGuard forks are in the device's `local_manifest.xml`.
 
 `tools/typecheck.sh` compiles `core/` and `src/` with the tree's Kotlin compiler against `framework.jar` and the
 coroutines jar of a previous build (`PCNETWORK_JARS=<dir>`), with Java stubs for the mainline classes the jar
-lacks (`tools/stubs`). The owner asked for no tests in this project.
+lacks (`tools/stubs`). The host names core (checks, the file and its writer) has host tests: `core/run_tests.sh` (JUnit,
+the tree's Kotlin compiler; `ANDROID_BUILD_TOP=<tree>` from a worktree), the same as the `PcNetworkCoreTests` module.
 
 ## Testing in the VM (step by step)
 
@@ -283,6 +305,13 @@ lacks (`tools/stubs`). The owner asked for no tests in this project.
    Apps: *Only these* with the browser, reconnect: only the browser goes through. Always on + Block connections
    without VPN, stop the server: the browser has no internet, other apps of *Only these* neither; reboot: it connects
    again before anyone signs in (`logcat -s PcNetworkVpn pc-netctl`). Disconnect from the notification.
+12. Host names (as user 10, ad blocking off): Host names > `nas.test`, `10.0.2.2` > Add.
+   `adb shell cat /data/misc/pc-dnsfilter/host-names` has the two stock lines and `10.0.2.2	nas.test`; after about
+   2 s `adb shell cat /system/etc/hosts` shows the same and `adb shell mount | grep etc/hosts` the bind.
+   `adb shell ping -c1 nas.test` pings 10.0.2.2 (the host, where a web server with a certificate for nas.test runs),
+   and Files connects to `https://nas.test`. Turn Ad blocking on: the name still resolves and the file is the big
+   one with the line on top. Edit the entry to `10.0.2.3`: `ping` follows with no reboot. Remove it: with Ad blocking
+   off, `/system/etc/hosts` is the two-line system file again and `nas.test` does not resolve.
 
 ## Not verified without a build
 
@@ -296,10 +325,10 @@ camera through CameraX as the system uid.
 
 ## Files
 
-- `core/`: `NetBlock`, `AppRule` and its codec, `GlobalLimit` and the codecs the shaper keeps, `DomainRules`,
+- `core/`: `HostNames` (host names, their checks, the file and its writer; tests in `core/tests`), `NetBlock`, `AppRule` and its codec, `GlobalLimit` and the codecs the shaper keeps, `DomainRules`,
   `ShapingPlan`, `NetParsers`, `DnsLog`, `Flows`, `Tunnels` (names, uid ranges, the root script's WireGuard files,
   the peers' status) and `TunnelDraft` (the editor's fields as a wg-quick file).
-- `src/`: `NetworkEngine` (brain, every user), `Shaper`, `DnsRuleWriter` and `ShapingProvider` (system user),
+- `src/`: `NetworkEngine` (brain, every user), `Shaper`, `DnsRuleWriter`, `HostNameWriter` and `ShapingProvider` (system user),
   `ShapingClient`, `PolicyGateway`, `NetCtl`, `DnsListener`, `RuleStore`, `AppCatalog`, `ui/`; `vpn/` the WireGuard
   tunnels (`TunnelController`, `TunnelStore`, `TunnelNetwork`, `TunnelProvider` on the system user's side,
   `TunnelClient`, `TunnelBoard`, `TunnelConfigs`, `TunnelDrafts`, `TunnelNotice`).

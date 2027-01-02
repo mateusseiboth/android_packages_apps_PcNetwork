@@ -57,4 +57,16 @@ class HostNamesTest {
         assertEquals(HostNameProblem.RESERVED, HostNames.findProblem(HostName("ip6-localhost", "fd00::3"), others))
         assertEquals(HostNameProblem.DUPLICATE, HostNames.findProblem(HostName("nas.test", "10.0.2.2"), others))
     }
+
+    @Test
+    fun keepsOnlyTheEntriesThatCheckOut() {
+        val entries = listOf(
+            HostName("nas.test", "10.0.2.2"),
+            HostName("nas.test", "10.0.2.2"),
+            HostName("localhost", "10.0.2.3"),
+            HostName("bad name", "10.0.2.4"),
+            HostName("git.test", "fd00::5"),
+        )
+        assertEquals(listOf(HostName("nas.test", "10.0.2.2"), HostName("git.test", "fd00::5")), HostNames.keepValid(entries))
+    }
 }
