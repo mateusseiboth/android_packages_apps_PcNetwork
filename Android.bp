@@ -15,6 +15,19 @@ java_library {
     sdk_version: "core_current",
 }
 
+// The core's host tests (core/run_tests.sh runs the same ones with the tree's Kotlin compiler).
+java_test_host {
+    name: "PcNetworkCoreTests",
+    srcs: ["core/tests/**/*.kt"],
+    static_libs: [
+        "PcNetworkCore",
+        "junit",
+    ],
+    test_options: {
+        unit_test: true,
+    },
+}
+
 android_app {
     name: "PcNetwork",
     srcs: ["src/**/*.kt"],
